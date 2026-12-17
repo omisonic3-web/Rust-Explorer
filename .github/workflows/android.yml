@@ -1,4 +1,4 @@
-name: Android CI
+name: Android + Rust CI
 
 on:
   push:
@@ -18,9 +18,12 @@ concurrency:
 
 jobs:
   build:
-    name: Build and unit tests
+    name: Rust tests + Android native APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
+
+    env:
+      ANDROID_NDK_HOME: ${{ github.workspace }}/android-sdk/ndk/27.2.12479018
 
     steps:
       - name: Checkout
@@ -37,8 +40,27 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android 35 SDK
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Run Rust unit tests
+        run: cargo test --release --manifest-path FileExplorer/core/Cargo.toml
+
+      - name: Build Rust libraries for Android
+        run: |
+          test -d "$ANDROID_NDK_HOME"
+          bash FileExplorer/core/build-android.sh
+          find FileExplorer/app/src/main/jniLibs -name 'libfileexplorer_core.so' -print
+          test "$(find FileExplorer/app/src/main/jniLibs -name 'libfileexplorer_core.so' | wc -l)" -eq 3
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -48,13 +70,21 @@ jobs:
       - name: Run JVM unit tests
         run: gradle --no-daemon -p FileExplorer testDebugUnitTest
 
-      - name: Assemble debug APK
+      - name: Assemble debug APK with Rust
         run: gradle --no-daemon -p FileExplorer assembleDebug
+
+      - name: Verify native libraries are packaged
+        run: |
+          APK="FileExplorer/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -l "$APK" | grep 'lib/.*\/libfileexplorer_core.so'
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l "$APK" | grep -q "lib/$abi/libfileexplorer_core.so"
+          done
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: rust-explorer-debug
+          name: rust-explorer-debug-native
           path: FileExplorer/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
