@@ -78,7 +78,10 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
     override suspend fun listEntries(archivePath: String) = withContext(Dispatchers.IO) {
         runCatching {
             val out = mutableListOf<ArchiveEntry>()
-            forEachEntry(File(archivePath)) { entry, _ -> out += entry }
+            forEachEntry(File(archivePath)) { entry, _ ->
+                currentCoroutineContext().ensureActive()
+                out += entry
+            }
             out
         }
     }
@@ -86,7 +89,12 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
     override suspend fun extract(archivePath: String, destDir: String, entries: Set<String>?, onBytes: (Long) -> Unit) =
         withContext(Dispatchers.IO) {
             runCatching {
-                val dest = File(destDir).also { it.mkdirs() }.canonicalFile
+                val requestedDest = File(destDir)
+                require(requestedDest.mkdirs() || requestedDest.isDirectory) {
+                    "Could not create extraction destination: ${requestedDest.path}"
+                }
+                val dest = requestedDest.canonicalFile
+                require(dest.isDirectory) { "Extraction destination is not a directory: ${dest.path}" }
                 var count = 0
                 forEachEntry(File(archivePath)) { entry, open ->
                     currentCoroutineContext().ensureActive()
@@ -94,7 +102,12 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
                     val target = File(dest, entry.name).canonicalFile
                     // zip-slip guard: never write outside the destination
                     require(target.path == dest.path || target.path.startsWith(dest.path + File.separator)) { "Unsafe entry path: ${entry.name}" }
-                    if (entry.isDirectory) { target.mkdirs(); return@forEachEntry }
+                    if (entry.isDirectory) {
+                        require(target.mkdirs() || target.isDirectory) {
+                            "Could not create archive directory: ${target.path}"
+                        }
+                        return@forEachEntry
+                    }
                     val parent = target.parentFile
                         ?: throw IllegalArgumentException("Invalid destination for archive entry: ${entry.name}")
                     require(parent.mkdirs() || parent.isDirectory) { "Could not create destination folder: ${parent.path}" }
