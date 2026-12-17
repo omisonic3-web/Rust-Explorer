@@ -50,8 +50,8 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 enum class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    HOME("Home", Icons.Default.Home), FILES("Files", Icons.Default.Folder), SEARCH("Search", Icons.Default.Search),
-    CLEAN("Clean", Icons.Default.CleaningServices), SETTINGS("Settings", Icons.Default.Settings),
+    HOME("Root", Icons.Default.Home), FILES("Files", Icons.Default.Folder), SEARCH("Search", Icons.Default.Search),
+    CLEAN("Clean", Icons.Default.CleaningServices), SETTINGS("Tools", Icons.Default.Settings),
 }
 
 @HiltViewModel
