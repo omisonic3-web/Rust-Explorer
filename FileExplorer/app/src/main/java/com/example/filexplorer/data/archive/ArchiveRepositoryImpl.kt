@@ -99,7 +99,16 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
                 forEachEntry(File(archivePath)) { entry, open ->
                     currentCoroutineContext().ensureActive()
                     if (entries != null && entry.name !in entries) return@forEachEntry
-                    val target = File(dest, entry.name).canonicalFile
+                    // Reject absolute paths before resolving against the destination. File(parent, child)
+                    // may treat an absolute child differently across platforms, so containment alone
+                    // is not a sufficient archive-path policy.
+                    val archivePath = entry.name.replace('\\\\', '/')
+                    require(
+                        !archivePath.startsWith("/") &&
+                            !archivePath.startsWith("//") &&
+                            !Regex("^[A-Za-z]:").containsMatchIn(archivePath)
+                    ) { "Unsafe absolute archive entry path: ${entry.name}" }
+                    val target = File(dest, archivePath).canonicalFile
                     // zip-slip guard: never write outside the destination
                     require(target.path == dest.path || target.path.startsWith(dest.path + File.separator)) { "Unsafe entry path: ${entry.name}" }
                     if (entry.isDirectory) {
