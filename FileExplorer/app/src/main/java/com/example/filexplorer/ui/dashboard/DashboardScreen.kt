@@ -99,7 +99,45 @@ fun DashboardScreen(onBrowse: (BrowseTarget) -> Unit, vm: DashboardViewModel = h
     val scope = rememberCoroutineScope()
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.statusBarsPadding()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Text("Storage", style = MaterialTheme.typography.headlineMedium) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = "Rust Explorer", tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(10.dp).size(27.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("RUST EXPLORER", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface)
+                        Text("FILE SYSTEM  //  LOCAL-FIRST TOOLKIT", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
+                    Text("v2.4", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("SYSTEM OVERVIEW", style = MaterialTheme.typography.labelLarge)
+                            Text("${s.volumes.size} storage volume(s) detected", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+        item { Text("STORAGE VOLUMES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
         items(s.volumes, key = { it.id }) { v -> VolumeCard(v, s.breakdowns[v.id], onBrowse) }
         item { Text("Quick access", style = MaterialTheme.typography.titleMedium) }
         items(tiles.chunked(3)) { row ->
