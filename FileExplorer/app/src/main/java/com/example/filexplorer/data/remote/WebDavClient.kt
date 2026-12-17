@@ -13,7 +13,6 @@ import java.io.OutputStream
 import java.io.StringReader
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 class WebDavException(val code: Int, message: String) : IOException(message)
@@ -151,13 +150,11 @@ fun parseMultistatus(xml: String, relative: (String) -> List<String>?): List<Dav
         isExpandEntityReferences = false
         isXIncludeAware = false
         // Fail closed: never parse server-controlled XML if the parser cannot disable DTDs/entities.
-        setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+        setFeature("http://javax.xml.XMLConstants/feature/secure-processing", true)
         setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
         setFeature("http://xml.org/sax/features/external-general-entities", false)
         setFeature("http://xml.org/sax/features/external-parameter-entities", false)
         setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-        setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-        setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
     }
     val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
     val responses = doc.getElementsByTagNameNS("DAV:", "response")
