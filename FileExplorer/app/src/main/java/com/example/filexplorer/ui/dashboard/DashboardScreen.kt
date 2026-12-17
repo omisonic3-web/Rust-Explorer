@@ -297,33 +297,91 @@ private fun VolumeCard(v: StorageVolumeInfo, b: StorageBreakdown?, onBrowse: (Br
         FileCategory.IMAGES to cs.primary, FileCategory.VIDEOS to cs.tertiary, FileCategory.AUDIO to cs.secondary,
         FileCategory.DOCUMENTS to cs.error, FileCategory.APKS to cs.inversePrimary, FileCategory.ARCHIVES to cs.outline, FileCategory.OTHER to cs.onSurfaceVariant,
     )
-    Card(Modifier.fillMaxWidth().clickable { onBrowse(BrowseTarget.Folder(v.rootPath)) }, colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val total = v.totalBytes.coerceAtLeast(1).toFloat()
+    val usedRatio = (v.usedBytes / total).coerceIn(0f, 1f)
+    val usedPercent = (usedRatio * 100).toInt()
+    val almostFull = usedRatio >= 0.9f
+    Card(
+        Modifier.fillMaxWidth().clickable { onBrowse(BrowseTarget.Folder(v.rootPath)) },
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow),
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.8f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (v.isRemovable) Icons.Default.SdCard else Icons.Default.PhoneAndroid, null)
-                Spacer(Modifier.width(8.dp))
-                Text(v.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("${formatBytes(v.usedBytes)} / ${formatBytes(v.totalBytes)}", style = MaterialTheme.typography.labelLarge)
-            }
-            if (v.totalBytes > 0 && v.usedBytes.toFloat() / v.totalBytes > 0.9f)
-                Text("Almost full — open Clean to free up space", style = MaterialTheme.typography.labelMedium, color = cs.error)
-            val total = v.totalBytes.coerceAtLeast(1).toFloat()
-            if (b == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Analyzing…", style = MaterialTheme.typography.bodySmall) }
-            else {
-                val segs = palette.map { (c, color) -> b.bytesByCategory[c]!! / total to color } + (b.appsAndSystemBytes / total to cs.surfaceTint.copy(alpha = 0.4f))
-                StorageBar(segs)
-                Text("${formatBytes(v.freeBytes)} free", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                // legend chips: tap = filter the browser by that category
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FileCategory.values().forEach { c ->
-                        val bytes = b.bytesByCategory[c] ?: 0L
-                        if (bytes > 0) AssistChip({ onBrowse(BrowseTarget.Category(c, v.rootPath)) },
-                            { Text("${c.name.lowercase().replaceFirstChar { it.uppercase() }} ${formatBytes(bytes)}") },
-                            leadingIcon = { Box(Modifier.size(10.dp).background(palette.getValue(c), androidx.compose.foundation.shape.CircleShape)) })
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = cs.primary.copy(alpha = 0.12f),
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (v.isRemovable) Icons.Default.SdCard else Icons.Default.PhoneAndroid,
+                            contentDescription = null, tint = cs.primary)
                     }
-                    AssistChip({ onBrowse(BrowseTarget.Folder("${v.rootPath}/${Environment.DIRECTORY_DOWNLOADS}")) }, { Text("Downloads ${formatBytes(b.downloadsBytes)}") })
-                    AssistChip({ onBrowse(BrowseTarget.LargeFiles(v.rootPath)) }, { Text("Large files ${formatBytes(b.largeFilesBytes)}") })
-                    AssistChip({}, { Text("Apps & system ${formatBytes(b.appsAndSystemBytes)}") })
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(v.label, style = MaterialTheme.typography.titleMedium)
+                    Text(if (v.isRemovable) "REMOVABLE STORAGE" else "INTERNAL STORAGE",
+                        style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                }
+                Surface(
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = if (almostFull) cs.errorContainer else cs.secondaryContainer,
+                ) {
+                    Text(
+                        if (almostFull) "Almost full" else "$usedPercent% used",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (almostFull) cs.onErrorContainer else cs.onSecondaryContainer,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(formatBytes(v.usedBytes), style = MaterialTheme.typography.headlineSmall,
+                        color = cs.onSurface)
+                    Spacer(Modifier.width(6.dp))
+                    Text("used of ${formatBytes(v.totalBytes)}", style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+                    Spacer(Modifier.weight(1f))
+                    Text("${formatBytes(v.freeBytes)} free", style = MaterialTheme.typography.labelLarge,
+                        color = if (almostFull) cs.error else cs.primary)
+                }
+                if (b == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Analyzing storage…", style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant)
+                } else {
+                    val segs = palette.map { (c, color) ->
+                        ((b.bytesByCategory[c] ?: 0L) / total).coerceAtLeast(0f) to color
+                    } + ((b.appsAndSystemBytes / total).coerceAtLeast(0f) to cs.surfaceTint.copy(alpha = 0.45f))
+                    StorageBar(segs, Modifier.height(12.dp))
+                    Text("SPACE BY CATEGORY", style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FileCategory.values().forEach { c ->
+                            val bytes = b.bytesByCategory[c] ?: 0L
+                            if (bytes > 0) AssistChip(
+                                onClick = { onBrowse(BrowseTarget.Category(c, v.rootPath)) },
+                                label = { Text("${c.name.lowercase().replaceFirstChar { it.uppercase() }} · ${formatBytes(bytes)}") },
+                                leadingIcon = { Box(Modifier.size(9.dp).background(palette.getValue(c), androidx.compose.foundation.shape.CircleShape)) },
+                            )
+                        }
+                        if (b.downloadsBytes > 0) AssistChip(
+                            onClick = { onBrowse(BrowseTarget.Folder("${v.rootPath}/${Environment.DIRECTORY_DOWNLOADS}")) },
+                            label = { Text("Downloads · ${formatBytes(b.downloadsBytes)}") },
+                        )
+                        if (b.largeFilesBytes > 0) AssistChip(
+                            onClick = { onBrowse(BrowseTarget.LargeFiles(v.rootPath)) },
+                            label = { Text("Large files · ${formatBytes(b.largeFilesBytes)}") },
+                        )
+                        if (b.appsAndSystemBytes > 0) AssistChip(
+                            onClick = {},
+                            label = { Text("Apps & system · ${formatBytes(b.appsAndSystemBytes)}") },
+                        )
+                    }
                 }
             }
         }
