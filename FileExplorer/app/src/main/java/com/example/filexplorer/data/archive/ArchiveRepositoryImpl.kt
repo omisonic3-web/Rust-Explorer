@@ -102,7 +102,7 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
                     // Reject absolute paths before resolving against the destination. File(parent, child)
                     // may treat an absolute child differently across platforms, so containment alone
                     // is not a sufficient archive-path policy.
-                    val archivePath = entry.name.replace('\\\\', '/')
+                    val archivePath = entry.name.replace('\\', '/')
                     require(
                         !archivePath.startsWith("/") &&
                             !archivePath.startsWith("//") &&
