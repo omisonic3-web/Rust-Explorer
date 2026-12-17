@@ -168,7 +168,7 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
                         val base = root.absoluteFile.parentFile
                             ?: throw IllegalArgumentException("Invalid source path: ${root.path}")
                         (if (root.isDirectory) root.walkTopDown().toList() else listOf(root))
-                            .map { it to it.relativeTo(base).path.replace('\\\\', '/') }
+                            .map { it to it.relativeTo(base).path.replace('\\', '/') }
                     }
                     when (format) {
                         ArchiveFormat.ZIP -> ZipOutputStream(temporary.outputStream().buffered()).use { zip ->
