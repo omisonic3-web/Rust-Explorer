@@ -89,7 +89,7 @@ private fun ZoomableImage(path: String, onZoomChanged: (Boolean) -> Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 do {
-                    val event = awaitPointerEventScope { awaitPointerEvent() }
+                    val event = awaitPointerEvent()
                     val pressed = event.changes.count { it.pressed }
                     if (pressed >= 2) {
                         val zoomChange = event.calculateZoom()
