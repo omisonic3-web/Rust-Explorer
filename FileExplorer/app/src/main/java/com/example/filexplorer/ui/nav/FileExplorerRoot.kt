@@ -50,8 +50,8 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 enum class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    HOME("Root", Icons.Default.Home), FILES("Files", Icons.Default.Folder), SEARCH("Search", Icons.Default.Search),
-    CLEAN("Clean", Icons.Default.CleaningServices), SETTINGS("Tools", Icons.Default.Settings),
+    HOME("Home", Icons.Default.Home), FILES("Browse", Icons.Default.Folder), SEARCH("Search", Icons.Default.Search),
+    CLEAN("Storage", Icons.Default.CleaningServices), SETTINGS("Settings", Icons.Default.Settings),
 }
 
 @HiltViewModel
@@ -112,7 +112,15 @@ private fun MainShell(main: MainViewModel, onOpenImage: (String) -> Unit, onOpen
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            Tab.values().forEach { t -> item(tab == t, { main.tab.value = t }, { Icon(t.icon, t.label) }, label = { Text(t.label) }) }
+            Tab.values().forEach { t ->
+                item(
+                    selected = tab == t,
+                    onClick = { main.tab.value = t },
+                    icon = { Icon(t.icon, contentDescription = null) },
+                    label = { Text(t.label) },
+                    alwaysShowLabel = true,
+                )
+            }
         },
         layoutType = if (wide) NavigationSuiteType.NavigationDrawer else
             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(
