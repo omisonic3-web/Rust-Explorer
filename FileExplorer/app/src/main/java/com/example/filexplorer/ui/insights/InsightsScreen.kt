@@ -83,8 +83,11 @@ class InsightsViewModel @Inject constructor(
 fun InsightsScreen(vm: InsightsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text("Clean", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(16.dp))
-        ScrollableTabRow(selectedTabIndex = s.kind.ordinal, edgePadding = 8.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text("STORAGE INSIGHTS", style = MaterialTheme.typography.titleLarge)
+            Text("CLEAN  //  ANALYZE LOCAL STORAGE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        ScrollableTabRow(selectedTabIndex = s.kind.ordinal, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary) {
             InsightKind.values().forEach { k -> Tab(s.kind == k, { vm.scan(k) }, text = { Text(k.title) }) }
         }
         if (s.loading) Column(Modifier.padding(16.dp)) { LinearProgressIndicator(Modifier.fillMaxWidth()); if (s.progress.isNotEmpty()) Text("Hashing ${s.progress}", style = MaterialTheme.typography.bodySmall) }
@@ -94,7 +97,7 @@ fun InsightsScreen(vm: InsightsViewModel = hiltViewModel()) {
             Button(vm::trashSelected, enabled = s.selected.isNotEmpty()) { Text("Trash ${s.selected.size} (${formatBytes(s.groups.flatten().filter { it.path in s.selected }.sumOf { it.sizeBytes })})") }
         }
         LazyColumn(Modifier.fillMaxSize()) {
-            if (!s.loading && s.groups.isEmpty()) item { Text("Nothing to clean up here.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (!s.loading && s.groups.isEmpty()) item { Text("No matching items found.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             s.groups.forEachIndexed { gi, group ->
                 if (s.kind == InsightKind.DUPLICATES) item(key = "h$gi") {
                     Text("${group.size} copies · ${formatBytes(group.first().sizeBytes)} each", style = MaterialTheme.typography.labelLarge,
