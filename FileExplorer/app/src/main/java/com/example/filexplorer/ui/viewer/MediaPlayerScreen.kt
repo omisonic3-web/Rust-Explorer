@@ -40,6 +40,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -138,6 +139,8 @@ private fun VideoPlayerContent(path: String, player: MediaController, onDismiss:
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
     var dragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(0f) }
+    var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
+    var speedMenu by remember { mutableStateOf(false) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -211,8 +214,26 @@ private fun VideoPlayerContent(path: String, player: MediaController, onDismiss:
                         valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
                         enabled = duration > 0L,
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Box {
+                            TextButton(onClick = { speedMenu = true }) {
+                                Text("${"%.2f".format(speed).trimEnd('0').trimEnd('.')}×", color = Color.White)
+                            }
+                            DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+                                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
+                                    DropdownMenuItem(
+                                        text = { Text("${rate}×") },
+                                        leadingIcon = { if (speed == rate) Icon(Icons.Default.PlayArrow, contentDescription = "Selectat") },
+                                        onClick = {
+                                            speed = rate
+                                            player.playbackParameters = PlaybackParameters(rate)
+                                            speedMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         Text("-${formatTime((duration - position).coerceAtLeast(0L))}", color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
                 }
