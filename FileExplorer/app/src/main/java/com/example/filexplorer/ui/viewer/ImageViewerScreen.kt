@@ -3,6 +3,7 @@ package com.example.filexplorer.ui.viewer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -17,13 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
-import androidx.compose.ui.input.pointer.calculateZoom
-import androidx.compose.ui.input.pointer.calculatePan
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -86,19 +80,13 @@ private fun ZoomableImage(path: String, onZoomChanged: (Boolean) -> Unit) {
             detectTapGestures(onDoubleTap = { if (scale > 1.01f) { scale = 1f; offset = androidx.compose.ui.geometry.Offset.Zero } else scale = 2.5f })
         }
         .pointerInput(Unit) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                do {
-                    val event = awaitPointerEvent()
-                    val pressed = event.changes.count { it.pressed }
-                    if (pressed >= 2) {
-                        val zoomChange = event.calculateZoom()
-                        val panChange = event.calculatePan()
-                        scale = (scale * zoomChange).coerceIn(1f, 6f)
-                        offset = if (scale <= 1.01f) Offset.Zero else offset + panChange
-                        event.changes.forEach { if (it.pressed) it.consume() }
-                    }
-                } while (event.changes.any { it.pressed })
+            detectTransformGestures { _, pan, zoom, _ ->
+                scale = (scale * zoom).coerceIn(1f, 6f)
+                offset = if (scale <= 1.01f) {
+                    androidx.compose.ui.geometry.Offset.Zero
+                } else {
+                    offset + pan
+                }
             }
         }) {
         val maxX = constraints.maxWidth * (scale - 1) / 2f
