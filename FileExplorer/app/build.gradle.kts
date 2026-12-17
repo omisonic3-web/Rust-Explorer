@@ -10,7 +10,7 @@ android {
     namespace = "com.example.filexplorer"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.filexplorer"
+        applicationId = "com.rusty.filexplorer"
         minSdk = 30            // MANAGE_EXTERNAL_STORAGE + StorageVolume.directory exist from API 30
         targetSdk = 35
         versionCode = 1
