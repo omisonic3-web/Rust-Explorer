@@ -13,6 +13,7 @@ import java.io.OutputStream
 import java.io.StringReader
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 class WebDavException(val code: Int, message: String) : IOException(message)
@@ -22,7 +23,7 @@ data class DavEntry(val segments: List<String>, val isDirectory: Boolean, val si
     val path: String get() = "/" + segments.joinToString("/")
 }
 
-/** Remote paths look like "/Docs/a.txt" (relative to the server base URL). Items are addressed as webdav://<accountId>/<path>. */
+/** Remote paths look like "/Docs/a.txt" (relative to the server base URL). Items are addressed as remote://<accountId>/<path>. */
 object RemotePaths {
     const val SCHEME = "remote://"
     fun isRemote(p: String) = p.startsWith(SCHEME)
@@ -32,7 +33,7 @@ object RemotePaths {
         val rest = p.removePrefix(SCHEME); val i = rest.indexOf('/')
         return if (i < 0) rest to "/" else rest.substring(0, i) to rest.substring(i)
     }
-    fun segments(path: String) = path.split('/').filter { it.isNotEmpty() && it != "." && it != ".." }   // drops traversal
+    fun segments(path: String) = path.split('/').filter { it.isNotEmpty() && it != "." && it != ".." }
     fun parentOf(path: String) = "/" + segments(path).dropLast(1).joinToString("/")
     fun child(dir: String, name: String) = (segments(dir) + name).joinToString("/", prefix = "/")
 }
@@ -148,7 +149,15 @@ fun parseMultistatus(xml: String, relative: (String) -> List<String>?): List<Dav
     val factory = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
         isExpandEntityReferences = false
-        runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }   // XXE hardening where supported
+        isXIncludeAware = false
+        // Fail closed: never parse server-controlled XML if the parser cannot disable DTDs/entities.
+        setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        setFeature("http://xml.org/sax/features/external-general-entities", false)
+        setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+        setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
     }
     val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
     val responses = doc.getElementsByTagNameNS("DAV:", "response")
