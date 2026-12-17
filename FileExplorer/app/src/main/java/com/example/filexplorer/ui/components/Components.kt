@@ -70,33 +70,46 @@ fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modif
 fun FileRow(item: FileItem, selected: Boolean, selecting: Boolean, starred: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val compact = LocalDensityMode.current == DensityMode.COMPACT
     val haptic = LocalHapticFeedback.current
+    val cs = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.72f) else cs.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+            if (selected) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.48f),
         ),
+        shadowElevation = if (selected) 2.dp else 0.5.dp,
     ) {
         Row(
             Modifier.fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
-                .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 11.dp)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+                )
+                .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 12.dp)
                 .animateContentSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (selecting) { Checkbox(selected, onCheckedChange = null); Spacer(Modifier.width(10.dp)) }
-            FileThumb(item, if (compact) 38.dp else 46.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                val meta = if (item.isDirectory) item.childCount?.let { "${it} items" } ?: "Folder" else formatBytes(item.sizeBytes)
-                Text("$meta  //  ${formatDate(item.modifiedMs)}", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (selecting) {
+                Checkbox(checked = selected, onCheckedChange = null)
+                Spacer(Modifier.width(8.dp))
             }
-            if (starred) Icon(Icons.Default.Star, "Starred", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            else if (item.isDirectory) Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            FileThumb(item, if (compact) 42.dp else 50.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+                val meta = if (item.isDirectory) item.childCount?.let { "${it} items" } ?: "Folder" else formatBytes(item.sizeBytes)
+                Text(meta + "  ·  " + formatDate(item.modifiedMs), style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (starred) {
+                Icon(Icons.Default.Star, contentDescription = "Starred", tint = cs.primary, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            if (item.isDirectory) Icon(Icons.Default.ChevronRight, contentDescription = "Open folder",
+                tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -105,28 +118,47 @@ fun FileRow(item: FileItem, selected: Boolean, selecting: Boolean, starred: Bool
 @Composable
 fun FileGridCell(item: FileItem, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
+    val cs = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.72f) else cs.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            if (selected) cs.primary.copy(alpha = 0.52f) else cs.outlineVariant.copy(alpha = 0.5f),
         ),
+        shadowElevation = if (selected) 2.dp else 0.5.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+                )
                 .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box {
+            Box(Modifier.fillMaxWidth()) {
                 FileThumb(item, 88.dp, Modifier.fillMaxWidth().aspectRatio(1f))
-                if (selected) Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.surface, CircleShape))
+                if (selected) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
+                        shape = CircleShape, color = cs.primary,
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = "Selected", tint = cs.onPrimary,
+                            modifier = Modifier.padding(4.dp).size(16.dp))
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(9.dp))
+            Text(item.name, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = cs.onSurface)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                if (item.isDirectory) item.childCount?.let { "${it} items" } ?: "Folder" else formatBytes(item.sizeBytes),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
+            )
         }
     }
 }
