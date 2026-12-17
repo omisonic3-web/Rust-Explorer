@@ -17,6 +17,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.InputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
@@ -58,12 +61,24 @@ class WebDavStorageSource(override val account: RemoteAccount, password: String,
     override suspend fun stat(path: String) = io { client.stat(path).toItem() }
 
     override suspend fun download(remotePath: String, dest: File, onBytes: (Int) -> Unit): Result<Unit> = io { job ->
-        dest.parentFile?.mkdirs()
-        val tmp = File(dest.parentFile, ".${dest.name}.part")
+        val parent = dest.absoluteFile.parentFile
+            ?: throw IllegalArgumentException("Invalid download destination: ${dest.path}")
+        check(parent.mkdirs() || parent.isDirectory) { "Could not create download folder: ${parent.path}" }
+        val tmp = Files.createTempFile(parent.toPath(), ".${dest.name}.", ".part").toFile()
         try {
-            tmp.outputStream().buffered().use { out -> client.download(remotePath, out) { n -> job.ensureActive(); onBytes(n) } }
-            check(tmp.renameTo(dest) || (dest.delete() && tmp.renameTo(dest))) { "Could not save ${dest.name}" }
-        } finally { tmp.delete() }
+            tmp.outputStream().buffered().use { out ->
+                client.download(remotePath, out) { n -> job.ensureActive(); onBytes(n) }
+                out.flush()
+            }
+            job.ensureActive()
+            try {
+                Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            tmp.delete()
+        }
     }
 
     /** Downloads a file or a whole folder into [destDir] (never overwrites: collisions get " (1)"). Returns the file count. */
@@ -72,16 +87,21 @@ class WebDavStorageSource(override val account: RemoteAccount, password: String,
             job.ensureActive()
             val entry = client.stat(path)
             val name = entry.name.ifEmpty { account.name }
+            check(into.mkdirs() || into.isDirectory) { "Could not create download folder: ${into.path}" }
             if (entry.isDirectory) {
-                val dir = unique(File(into, name)).also { it.mkdirs() }
+                val dir = unique(File(into, name))
+                check(dir.mkdirs() || dir.isDirectory) { "Could not create folder: ${dir.path}" }
                 return client.list(path).sumOf { fetch(it.path, dir) }
             }
             val target = unique(File(into, name))
-            val tmp = File(into, ".${target.name}.part")
+            val tmp = Files.createTempFile(into.toPath(), ".${target.name}.", ".part").toFile()
             try {
-                into.mkdirs()
-                tmp.outputStream().buffered().use { out -> client.download(path, out) { n -> job.ensureActive(); onBytes(n) } }
-                check(tmp.renameTo(target)) { "Could not save ${target.name}" }
+                tmp.outputStream().buffered().use { out ->
+                    client.download(path, out) { n -> job.ensureActive(); onBytes(n) }
+                    out.flush()
+                }
+                job.ensureActive()
+                check(Files.move(tmp.toPath(), target.toPath()).let { true }) { "Could not save ${target.name}" }
             } finally { tmp.delete() }
             return 1
         }
