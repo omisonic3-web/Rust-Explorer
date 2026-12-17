@@ -53,11 +53,25 @@ class FileTransferEngine @Inject constructor() {
                     }
                 }
                 temp.setLastModified(src.lastModified())
-                // Do not remove an existing destination until the replacement is fully copied.
+                // Keep a rollback copy of the old destination until the staged file is in place.
+                var backup: File? = null
                 if (dst.exists()) {
-                    check(dst.deleteRecursively() || !dst.exists()) { "Could not remove existing destination: ${dst.name}" }
+                    val candidate = File.createTempFile(".${dst.name}.", ".backup", parent)
+                    check(candidate.delete()) { "Could not prepare destination backup" }
+                    check(dst.renameTo(candidate)) { "Could not move existing destination aside" }
+                    backup = candidate
                 }
-                check(temp.renameTo(dst)) { "Could not move completed temporary file into place" }
+                try {
+                    check(temp.renameTo(dst)) { "Could not move completed temporary file into place" }
+                    backup?.deleteRecursively()
+                    backup = null
+                } catch (e: Exception) {
+                    val previous = backup
+                    if (previous != null && previous.exists() && !previous.renameTo(dst)) {
+                        throw IOException("Replacement failed and the previous destination could not be restored", e)
+                    }
+                    throw e
+                }
             } finally {
                 if (temp.exists()) temp.delete()
             }
