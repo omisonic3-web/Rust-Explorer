@@ -1,0 +1,241 @@
+package com.example.filexplorer.ui.dashboard
+
+import android.os.Environment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import kotlinx.coroutines.joinAll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.example.filexplorer.data.local.toFileItem
+import com.example.filexplorer.domain.model.*
+import com.example.filexplorer.domain.repository.LibraryRepository
+import com.example.filexplorer.domain.repository.RemoteAccountRepository
+import com.example.filexplorer.domain.repository.StorageRepository
+import com.example.filexplorer.domain.repository.TrashRepository
+import com.example.filexplorer.ui.components.StorageBar
+import com.example.filexplorer.ui.components.iconFor
+import com.example.filexplorer.util.formatBytes
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+sealed interface DashboardUiState {
+    data object Loading : DashboardUiState
+    data class Ready(
+        val volumes: List<StorageVolumeInfo>,
+        val breakdowns: Map<String, StorageBreakdown>,   // filled in progressively as each scan completes
+        val pinned: List<FileItem>,
+        val trashCount: Int,
+        val servers: List<RemoteAccount>,
+    ) : DashboardUiState
+}
+
+@HiltViewModel
+class DashboardViewModel @Inject constructor(
+    private val repo: StorageRepository,
+    library: LibraryRepository,
+    trash: TrashRepository,
+    private val remotes: RemoteAccountRepository,
+) : ViewModel() {
+    private val breakdowns = MutableStateFlow<Map<String, StorageBreakdown>>(emptyMap())
+    private val volumes = MutableStateFlow<List<StorageVolumeInfo>?>(null)
+    val refreshing = MutableStateFlow(false)
+
+    val state: StateFlow<DashboardUiState> = combine(volumes, breakdowns, library.pinned(), trash.observe(), remotes.observe()) { v, b, pins, t, servers ->
+        if (v == null) DashboardUiState.Loading
+        else DashboardUiState.Ready(v, b, pins.map(::File).filter { it.exists() }.map { it.toFileItem() }, t.size, servers)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState.Loading)
+
+    init { refresh() }
+
+    suspend fun addServer(server: NewRemoteServer): Result<Unit> = remotes.add(server).map { }
+    fun removeServer(id: String) = viewModelScope.launch { remotes.remove(id) }
+
+    fun refresh() = viewModelScope.launch {
+        refreshing.value = true
+        val v = repo.volumes(); volumes.value = v
+        v.map { vol -> launch { breakdowns.update { it + (vol.id to repo.breakdown(vol)) } } }.joinAll()
+        refreshing.value = false
+    }
+}
+
+private data class Tile(val label: String, val icon: ImageVector, val target: BrowseTarget)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DashboardScreen(onBrowse: (BrowseTarget) -> Unit, vm: DashboardViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val s = state as? DashboardUiState.Ready ?: run { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
+    val root = s.volumes.firstOrNull()?.rootPath ?: "/storage/emulated/0"
+    val tiles = listOf(
+        Tile("Recent", Icons.Default.History, BrowseTarget.Recents), Tile("Favorites", Icons.Default.Star, BrowseTarget.Favorites),
+        Tile("Downloads", Icons.Default.Download, BrowseTarget.Folder("$root/${Environment.DIRECTORY_DOWNLOADS}")),
+        Tile("Images", Icons.Default.Image, BrowseTarget.Category(FileCategory.IMAGES, root)), Tile("Videos", Icons.Default.Movie, BrowseTarget.Category(FileCategory.VIDEOS, root)),
+        Tile("Audio", Icons.Default.MusicNote, BrowseTarget.Category(FileCategory.AUDIO, root)), Tile("Documents", Icons.Default.Description, BrowseTarget.Category(FileCategory.DOCUMENTS, root)),
+        Tile("APKs", Icons.Default.Android, BrowseTarget.Category(FileCategory.APKS, root)), Tile("Trash (${s.trashCount})", Icons.Default.Delete, BrowseTarget.Trash),
+    )
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    var showAdd by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<RemoteAccount?>(null) }
+    val scope = rememberCoroutineScope()
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.statusBarsPadding()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { Text("Storage", style = MaterialTheme.typography.headlineMedium) }
+        items(s.volumes, key = { it.id }) { v -> VolumeCard(v, s.breakdowns[v.id], onBrowse) }
+        item { Text("Quick access", style = MaterialTheme.typography.titleMedium) }
+        items(tiles.chunked(3)) { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { t -> TileButton(t, Modifier.weight(1f)) { onBrowse(t.target) } }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Servers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton({ showAdd = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Add server") }
+            }
+        }
+        if (s.servers.isEmpty()) item { Text("Connect to Nextcloud / WebDAV or a Windows / Samba / NAS share (SMB).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(s.servers, key = { it.id }) { a ->
+            ListItem({ Text(a.name) }, Modifier.clickable { onBrowse(BrowseTarget.Remote(a.id, "/")) },
+                leadingContent = { Icon(if (a.protocol == RemoteProtocol.SMB) Icons.Default.Dns else Icons.Default.Cloud, null) },
+                supportingContent = { Text(if (a.protocol == RemoteProtocol.SMB) "smb://${a.url}/${a.share}" else a.url, maxLines = 1) },
+                trailingContent = { IconButton({ removing = a }) { Icon(Icons.Default.Delete, "Remove server") } })
+        }
+        if (s.pinned.isNotEmpty()) {
+            item { Text("Pinned", style = MaterialTheme.typography.titleMedium) }
+            items(s.pinned, key = { it.path }) { p ->
+                ListItem({ Text(p.name) }, Modifier.clickable { onBrowse(if (p.isDirectory) BrowseTarget.Folder(p.path) else BrowseTarget.Folder(p.parent)) },
+                    leadingContent = { Icon(iconFor(p), null) }, supportingContent = { Text(p.parent) })
+            }
+        }
+    }
+    }
+    if (showAdd) AddServerDialog(onDismiss = { showAdd = false }, onAdd = { srv -> vm.addServer(srv).also { if (it.isSuccess) showAdd = false } })
+    removing?.let { a ->
+        AlertDialog(onDismissRequest = { removing = null }, title = { Text("Remove ${a.name}?") },
+            text = { Text("The saved login is deleted from this device. Files on the server are not touched.") },
+            confirmButton = { TextButton({ vm.removeServer(a.id); removing = null }) { Text("Remove") } },
+            dismissButton = { TextButton({ removing = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun AddServerDialog(onDismiss: () -> Unit, onAdd: suspend (NewRemoteServer) -> Result<Unit>) {
+    var protocol by remember { mutableStateOf(RemoteProtocol.WEBDAV) }
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("https://") }
+    var share by remember { mutableStateOf("") }
+    var domain by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    var insecure by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val isSmb = protocol == RemoteProtocol.SMB
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() }, title = { Text("Add server") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!isSmb, { protocol = RemoteProtocol.WEBDAV; if (address.isEmpty()) address = "https://" }, { Text("WebDAV") })
+                    FilterChip(isSmb, { protocol = RemoteProtocol.SMB; if (address.startsWith("http")) address = "" }, { Text("SMB / Windows share") })
+                }
+                OutlinedTextField(name, { name = it }, label = { Text("Name (optional)") }, singleLine = true)
+                OutlinedTextField(address, { address = it }, singleLine = true,
+                    label = { Text(if (isSmb) "Host or IP" else "Server address") },
+                    supportingText = { Text(if (isSmb) "e.g. 192.168.1.10 or nas.local" else "Nextcloud: https://host/remote.php/dav/files/USER/") })
+                if (isSmb) {
+                    OutlinedTextField(share, { share = it }, label = { Text("Share name") }, singleLine = true, supportingText = { Text("e.g. Public, Media, home") })
+                    OutlinedTextField(domain, { domain = it }, label = { Text("Domain (optional)") }, singleLine = true)
+                }
+                OutlinedTextField(user, { user = it }, label = { Text(if (isSmb) "Username (empty = guest)" else "Username") }, singleLine = true)
+                OutlinedTextField(pass, { pass = it }, label = { Text(if (isSmb) "Password" else "Password / app password") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                if (!isSmb && address.trim().startsWith("http://", ignoreCase = true)) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(insecure, { insecure = it }); Text("Allow insecure HTTP (password is sent unencrypted)", style = MaterialTheme.typography.bodySmall)
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            val ready = if (isSmb) address.isNotBlank() && share.isNotBlank() else address.length > 8 && user.isNotBlank() && pass.isNotEmpty()
+            TextButton(enabled = !busy && ready, onClick = {
+                busy = true; error = null
+                scope.launch {
+                    onAdd(NewRemoteServer(protocol, name, address, user, pass, insecure, share, domain)).onFailure { error = it.message ?: "Could not connect" }
+                    busy = false
+                }
+            }) { Text("Connect") }
+        },
+        dismissButton = { TextButton(onDismiss, enabled = !busy) { Text("Cancel") } })
+}
+
+@Composable
+private fun TileButton(t: Tile, modifier: Modifier, onClick: () -> Unit) {
+    FilledTonalButton(onClick, modifier.height(72.dp), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(t.icon, null); Text(t.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VolumeCard(v: StorageVolumeInfo, b: StorageBreakdown?, onBrowse: (BrowseTarget) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val palette = mapOf(
+        FileCategory.IMAGES to cs.primary, FileCategory.VIDEOS to cs.tertiary, FileCategory.AUDIO to cs.secondary,
+        FileCategory.DOCUMENTS to cs.error, FileCategory.APKS to cs.inversePrimary, FileCategory.ARCHIVES to cs.outline, FileCategory.OTHER to cs.onSurfaceVariant,
+    )
+    Card(Modifier.fillMaxWidth().clickable { onBrowse(BrowseTarget.Folder(v.rootPath)) }, colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (v.isRemovable) Icons.Default.SdCard else Icons.Default.PhoneAndroid, null)
+                Spacer(Modifier.width(8.dp))
+                Text(v.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("${formatBytes(v.usedBytes)} / ${formatBytes(v.totalBytes)}", style = MaterialTheme.typography.labelLarge)
+            }
+            if (v.totalBytes > 0 && v.usedBytes.toFloat() / v.totalBytes > 0.9f)
+                Text("Almost full — open Clean to free up space", style = MaterialTheme.typography.labelMedium, color = cs.error)
+            val total = v.totalBytes.coerceAtLeast(1).toFloat()
+            if (b == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Analyzing…", style = MaterialTheme.typography.bodySmall) }
+            else {
+                val segs = palette.map { (c, color) -> b.bytesByCategory[c]!! / total to color } + (b.appsAndSystemBytes / total to cs.surfaceTint.copy(alpha = 0.4f))
+                StorageBar(segs)
+                Text("${formatBytes(v.freeBytes)} free", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                // legend chips: tap = filter the browser by that category
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FileCategory.values().forEach { c ->
+                        val bytes = b.bytesByCategory[c] ?: 0L
+                        if (bytes > 0) AssistChip({ onBrowse(BrowseTarget.Category(c, v.rootPath)) },
+                            { Text("${c.name.lowercase().replaceFirstChar { it.uppercase() }} ${formatBytes(bytes)}") },
+                            leadingIcon = { Box(Modifier.size(10.dp).background(palette.getValue(c), androidx.compose.foundation.shape.CircleShape)) })
+                    }
+                    AssistChip({ onBrowse(BrowseTarget.Folder("${v.rootPath}/${Environment.DIRECTORY_DOWNLOADS}")) }, { Text("Downloads ${formatBytes(b.downloadsBytes)}") })
+                    AssistChip({ onBrowse(BrowseTarget.LargeFiles(v.rootPath)) }, { Text("Large files ${formatBytes(b.largeFilesBytes)}") })
+                    AssistChip({}, { Text("Apps & system ${formatBytes(b.appsAndSystemBytes)}") })
+                }
+            }
+        }
+    }
+}

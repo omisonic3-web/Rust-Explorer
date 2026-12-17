@@ -1,0 +1,142 @@
+package com.example.filexplorer.data.archive
+
+import com.example.filexplorer.domain.model.ArchiveEntry
+import com.example.filexplorer.domain.model.ArchiveFormat
+import com.example.filexplorer.domain.repository.ArchiveRepository
+import com.github.junrar.Archive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
+import java.io.File
+import java.io.InputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
+
+    private enum class Kind { ZIP, SEVEN_Z, TAR, TAR_GZ, GZ, RAR }
+
+    private fun kindOf(f: File): Kind {
+        val n = f.name.lowercase()
+        return when {
+            n.endsWith(".zip") || n.endsWith(".jar") || n.endsWith(".apk") -> Kind.ZIP
+            n.endsWith(".7z") -> Kind.SEVEN_Z
+            n.endsWith(".tar.gz") || n.endsWith(".tgz") -> Kind.TAR_GZ
+            n.endsWith(".tar") -> Kind.TAR
+            n.endsWith(".gz") -> Kind.GZ
+            n.endsWith(".rar") -> Kind.RAR
+            else -> throw IllegalArgumentException("Unsupported archive type: ${f.name}")
+        }
+    }
+
+    /** Streams every entry once. [open] is lazy and only valid inside [action]. */
+    private suspend fun forEachEntry(file: File, action: suspend (ArchiveEntry, () -> InputStream) -> Unit) {
+        when (kindOf(file)) {
+            Kind.ZIP -> ZipFile(file).use { z ->
+                for (e in z.entries()) action(ArchiveEntry(e.name, e.isDirectory, e.size.coerceAtLeast(0))) { z.getInputStream(e) }
+            }
+            Kind.SEVEN_Z -> SevenZFile.builder().setFile(file).get().use { sz ->
+                val stream = object : InputStream() {
+                    override fun read() = sz.read()
+                    override fun read(b: ByteArray, off: Int, len: Int) = sz.read(b, off, len)
+                }
+                while (true) {
+                    val e = sz.nextEntry ?: break
+                    action(ArchiveEntry(e.name, e.isDirectory, e.size)) { stream }
+                }
+            }
+            Kind.TAR, Kind.TAR_GZ -> {
+                val raw = file.inputStream().buffered()
+                TarArchiveInputStream(if (kindOf(file) == Kind.TAR_GZ) GzipCompressorInputStream(raw) else raw).use { tar ->
+                    while (true) {
+                        val e = tar.nextEntry ?: break
+                        action(ArchiveEntry(e.name, e.isDirectory, e.size)) { tar }
+                    }
+                }
+            }
+            Kind.GZ -> GzipCompressorInputStream(file.inputStream().buffered()).use { gz ->
+                action(ArchiveEntry(file.nameWithoutExtension, false, -1)) { gz }
+            }
+            Kind.RAR -> Archive(file).use { rar ->
+                for (h in rar.fileHeaders) action(ArchiveEntry(h.fileName.replace('\\', '/'), h.isDirectory, h.fullUnpackSize)) { rar.getInputStream(h) }
+            }
+        }
+    }
+
+    override suspend fun listEntries(archivePath: String) = withContext(Dispatchers.IO) {
+        runCatching {
+            val out = mutableListOf<ArchiveEntry>()
+            forEachEntry(File(archivePath)) { entry, _ -> out += entry }
+            out
+        }
+    }
+
+    override suspend fun extract(archivePath: String, destDir: String, entries: Set<String>?, onBytes: (Long) -> Unit) =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val dest = File(destDir).also { it.mkdirs() }.canonicalFile
+                var count = 0
+                forEachEntry(File(archivePath)) { entry, open ->
+                    currentCoroutineContext().ensureActive()
+                    if (entries != null && entry.name !in entries) return@forEachEntry
+                    val target = File(dest, entry.name).canonicalFile
+                    // zip-slip guard: never write outside the destination
+                    require(target.path == dest.path || target.path.startsWith(dest.path + File.separator)) { "Unsafe entry path: ${entry.name}" }
+                    if (entry.isDirectory) { target.mkdirs(); return@forEachEntry }
+                    target.parentFile?.mkdirs()
+                    open().let { input ->
+                        target.outputStream().use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n); onBytes(n.toLong()) }
+                        }
+                    }
+                    count++
+                }
+                count
+            }
+        }
+
+    override suspend fun compress(sources: List<String>, destArchive: String, format: ArchiveFormat, onBytes: (Long) -> Unit) =
+        withContext(Dispatchers.IO) {
+            val dest = File(destArchive)
+            runCatching {
+                val files = sources.map(::File).flatMap { root ->
+                    val base = root.parentFile!!
+                    (if (root.isDirectory) root.walkTopDown().toList() else listOf(root)).map { it to it.relativeTo(base).path.replace('\\', '/') }
+                }
+                when (format) {
+                    ArchiveFormat.ZIP -> ZipOutputStream(dest.outputStream().buffered()).use { zip ->
+                        for ((f, name) in files) {
+                            currentCoroutineContext().ensureActive()
+                            if (f.isDirectory) { zip.putNextEntry(ZipEntry("$name/")); zip.closeEntry(); continue }
+                            zip.putNextEntry(ZipEntry(name).apply { time = f.lastModified() })
+                            f.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry(); onBytes(f.length())
+                        }
+                    }
+                    ArchiveFormat.SEVEN_Z -> SevenZOutputFile(dest).use { sz ->
+                        for ((f, name) in files) {
+                            currentCoroutineContext().ensureActive()
+                            sz.putArchiveEntry(sz.createArchiveEntry(f, name))
+                            if (f.isFile) {
+                                f.inputStream().use { input ->
+                                    val buf = ByteArray(64 * 1024)
+                                    while (true) { val n = input.read(buf); if (n < 0) break; sz.write(buf, 0, n); onBytes(n.toLong()) }
+                                }
+                            }
+                            sz.closeArchiveEntry()
+                        }
+                    }
+                }
+            }.onFailure { dest.delete() }   // never leave a half-written archive behind
+        }
+}
