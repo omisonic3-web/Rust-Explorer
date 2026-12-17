@@ -156,34 +156,73 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
         withContext(Dispatchers.IO) {
             val dest = File(destArchive)
             runCatching {
-                val files = sources.map(::File).flatMap { root ->
-                    val base = root.parentFile!!
-                    (if (root.isDirectory) root.walkTopDown().toList() else listOf(root)).map { it to it.relativeTo(base).path.replace('\\', '/') }
+                val parent = dest.absoluteFile.parentFile
+                    ?: throw IllegalArgumentException("Invalid archive destination: $destArchive")
+                require(parent.mkdirs() || parent.isDirectory) {
+                    "Could not create archive destination folder: ${parent.path}"
                 }
-                when (format) {
-                    ArchiveFormat.ZIP -> ZipOutputStream(dest.outputStream().buffered()).use { zip ->
-                        for ((f, name) in files) {
-                            currentCoroutineContext().ensureActive()
-                            if (f.isDirectory) { zip.putNextEntry(ZipEntry("$name/")); zip.closeEntry(); continue }
-                            zip.putNextEntry(ZipEntry(name).apply { time = f.lastModified() })
-                            f.inputStream().use { it.copyTo(zip) }
-                            zip.closeEntry(); onBytes(f.length())
-                        }
+                val temporary = Files.createTempFile(parent.toPath(), ".${dest.name}.", ".creating").toFile()
+                try {
+                    val files = sources.map(::File).flatMap { root ->
+                        require(root.exists()) { "Source does not exist: ${root.path}" }
+                        val base = root.absoluteFile.parentFile
+                            ?: throw IllegalArgumentException("Invalid source path: ${root.path}")
+                        (if (root.isDirectory) root.walkTopDown().toList() else listOf(root))
+                            .map { it to it.relativeTo(base).path.replace('\\\\', '/') }
                     }
-                    ArchiveFormat.SEVEN_Z -> SevenZOutputFile(dest).use { sz ->
-                        for ((f, name) in files) {
-                            currentCoroutineContext().ensureActive()
-                            sz.putArchiveEntry(sz.createArchiveEntry(f, name))
-                            if (f.isFile) {
+                    when (format) {
+                        ArchiveFormat.ZIP -> ZipOutputStream(temporary.outputStream().buffered()).use { zip ->
+                            for ((f, name) in files) {
+                                currentCoroutineContext().ensureActive()
+                                if (f.isDirectory) { zip.putNextEntry(ZipEntry("$name/")); zip.closeEntry(); continue }
+                                zip.putNextEntry(ZipEntry(name).apply { time = f.lastModified() })
                                 f.inputStream().use { input ->
                                     val buf = ByteArray(64 * 1024)
-                                    while (true) { val n = input.read(buf); if (n < 0) break; sz.write(buf, 0, n); onBytes(n.toLong()) }
+                                    while (true) {
+                                        currentCoroutineContext().ensureActive()
+                                        val n = input.read(buf)
+                                        if (n < 0) break
+                                        zip.write(buf, 0, n)
+                                        onBytes(n.toLong())
+                                    }
                                 }
+                                zip.closeEntry()
                             }
-                            sz.closeArchiveEntry()
+                        }
+                        ArchiveFormat.SEVEN_Z -> SevenZOutputFile(temporary).use { sz ->
+                            for ((f, name) in files) {
+                                currentCoroutineContext().ensureActive()
+                                sz.putArchiveEntry(sz.createArchiveEntry(f, name))
+                                if (f.isFile) {
+                                    f.inputStream().use { input ->
+                                        val buf = ByteArray(64 * 1024)
+                                        while (true) {
+                                            currentCoroutineContext().ensureActive()
+                                            val n = input.read(buf)
+                                            if (n < 0) break
+                                            sz.write(buf, 0, n)
+                                            onBytes(n.toLong())
+                                        }
+                                    }
+                                }
+                                sz.closeArchiveEntry()
+                            }
                         }
                     }
+                    // Publish only a complete archive. A failed/cancelled compression
+                    // leaves any previous destination untouched.
+                    try {
+                        Files.move(
+                            temporary.toPath(), dest.toPath(),
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING
+                        )
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(temporary.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    }
+                } finally {
+                    temporary.delete()
                 }
-            }.onFailure { dest.delete() }   // never leave a half-written archive behind
+            }
         }
 }
