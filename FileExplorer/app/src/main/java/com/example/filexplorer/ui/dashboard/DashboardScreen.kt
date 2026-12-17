@@ -25,6 +25,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.example.fileexplorer.R
 import com.example.filexplorer.data.local.toFileItem
 import com.example.filexplorer.domain.model.*
 import com.example.filexplorer.domain.repository.LibraryRepository
@@ -121,7 +122,7 @@ fun DashboardScreen(onBrowse: (BrowseTarget) -> Unit, vm: DashboardViewModel = h
                         Text("FILE SYSTEM  //  LOCAL-FIRST TOOLKIT", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary)
                     }
-                    Text("v2.4", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("LOCAL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
