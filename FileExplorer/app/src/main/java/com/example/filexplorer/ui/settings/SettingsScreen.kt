@@ -108,7 +108,10 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val cache by vm.cacheBytes.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+            Text("SYSTEM CONFIGURATION", style = MaterialTheme.typography.titleLarge)
+            Text("RUST EXPLORER  //  PREFERENCES", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
 
         Section("Appearance")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -151,5 +154,9 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
 
 @Composable
 private fun Section(label: String) {
-    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    }
 }
