@@ -269,12 +269,23 @@ pub fn find_duplicates(root: String, token: Arc<CancelToken>) -> Result<Vec<Dupl
                 if token.is_cancelled() {
                     return Err(CoreError::Cancelled);
                 }
-                // cheap filter first: head + tail fingerprint
+                // Cheap head + tail fingerprints are I/O-bound; parallelize them on the
+                // same capped Rayon pool, while keeping cancellation responsive.
+                let fingerprinted: Vec<(blake3::Hash, PathBuf)> = paths
+                    .into_par_iter()
+                    .map(|p| -> Result<Option<(blake3::Hash, PathBuf)>, CoreError> {
+                        if token.is_cancelled() {
+                            return Err(CoreError::Cancelled);
+                        }
+                        match fingerprint(&p, size) {
+                            Ok(fp) => Ok(Some((fp, p))),
+                            Err(_) => Ok(None), // unreadable file: skip this candidate
+                        }
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
                 let mut by_fp: HashMap<blake3::Hash, Vec<PathBuf>> = HashMap::new();
-                for p in paths {
-                    if let Ok(fp) = fingerprint(&p, size) {
-                        by_fp.entry(fp).or_default().push(p);
-                    }
+                for (fp, path) in fingerprinted {
+                    by_fp.entry(fp).or_default().push(path);
                 }
                 let mut out = Vec::new();
                 for (_, same_fp) in by_fp.into_iter().filter(|(_, v)| v.len() > 1) {
@@ -303,8 +314,8 @@ pub fn find_duplicates(root: String, token: Arc<CancelToken>) -> Result<Vec<Dupl
     let mut all: Vec<DuplicateGroup> = groups?.into_iter().flatten().collect();
     // most reclaimable space first
     all.sort_by(|a, b| {
-        let ra = a.size_bytes * (a.paths.len() as u64 - 1);
-        let rb = b.size_bytes * (b.paths.len() as u64 - 1);
+        let ra = a.size_bytes.saturating_mul(a.paths.len() as u64 - 1);
+        let rb = b.size_bytes.saturating_mul(b.paths.len() as u64 - 1);
         rb.cmp(&ra).then_with(|| a.paths[0].cmp(&b.paths[0]))
     });
     Ok(all)
