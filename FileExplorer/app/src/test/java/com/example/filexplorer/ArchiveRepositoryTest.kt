@@ -67,6 +67,18 @@ class ArchiveRepositoryTest {
         assertFalse(outside.exists())
     }
 
+    @Test fun `failed compression preserves an existing destination archive`() = runTest {
+        val destination = File(tmp.root, "existing.zip")
+        destination.writeText("previous valid archive")
+
+        val missingSource = File(tmp.root, "does-not-exist.txt")
+        val result = repo.compress(listOf(missingSource.absolutePath), destination.absolutePath, ArchiveFormat.ZIP)
+
+        assertTrue(result.isFailure)
+        assertEquals("previous valid archive", destination.readText())
+        assertTrue(tmp.root.listFiles()!!.none { it.name.endsWith(".creating") })
+    }
+
     @Test fun `7z round trip`() = runTest {
         val f = tmp.newFile("data.txt").apply { writeText("seven") }
         val sz = File(tmp.root, "x.7z")
