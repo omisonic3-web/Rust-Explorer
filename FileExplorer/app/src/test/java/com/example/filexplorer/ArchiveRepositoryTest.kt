@@ -54,6 +54,19 @@ class ArchiveRepositoryTest {
         assertFalse(File(tmp.root, "escaped.txt").exists())
     }
 
+    @Test fun `absolute archive paths are rejected`() = runTest {
+        val outside = File(tmp.root, "outside.txt")
+        val evil = File(tmp.root, "absolute.zip")
+        ZipOutputStream(evil.outputStream()).use {
+            it.putNextEntry(ZipEntry(outside.absolutePath))
+            it.write("must not escape".toByteArray())
+            it.closeEntry()
+        }
+        val dest = File(tmp.root, "absolute-safe")
+        assertTrue(repo.extract(evil.absolutePath, dest.absolutePath, null).isFailure)
+        assertFalse(outside.exists())
+    }
+
     @Test fun `7z round trip`() = runTest {
         val f = tmp.newFile("data.txt").apply { writeText("seven") }
         val sz = File(tmp.root, "x.7z")
