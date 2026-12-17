@@ -94,6 +94,97 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun VideoPlayerContent(path: String, player: MediaController, onDismiss: () -> Unit) {
+    var position by remember(player) { mutableLongStateOf(0L) }
+    var duration by remember(player) { mutableLongStateOf(0L) }
+    var playing by remember(player) { mutableStateOf(player.isPlaying) }
+    var dragging by remember { mutableStateOf(false) }
+    var dragPosition by remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onPlaybackStateChanged(playbackState: Int) { duration = player.duration.coerceAtLeast(0L) }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            if (!dragging) position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.coerceAtLeast(0L)
+            playing = player.isPlaying
+            delay(350)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    this.player = player
+                    useController = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                }
+            },
+            update = { it.player = player },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Surface(color = Color.Black.copy(alpha = 0.66f), shape = MaterialTheme.shapes.large) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(52.dp)) {
+                        Icon(Icons.Default.ArrowBack, "Înapoi", tint = Color.White)
+                    }
+                    Text(File(path).name, Modifier.weight(1f).padding(end = 12.dp),
+                        color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color.Black.copy(alpha = 0.66f), shape = CircleShape) {
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                            modifier = Modifier.size(60.dp)) {
+                            Icon(Icons.Default.FastRewind, "Înapoi 10 secunde", tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                        FilledIconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                            modifier = Modifier.size(72.dp)) {
+                            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                if (playing) "Pauză" else "Redare", modifier = Modifier.size(40.dp))
+                        }
+                        IconButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
+                            modifier = Modifier.size(60.dp)) {
+                            Icon(Icons.Default.FastForward, "Înainte 10 secunde", tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                    }
+                }
+            }
+            Surface(color = Color.Black.copy(alpha = 0.72f), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Slider(
+                        value = if (dragging) dragPosition else position.toFloat(),
+                        onValueChange = { dragging = true; dragPosition = it },
+                        onValueChangeFinished = { player.seekTo(dragPosition.toLong()); position = dragPosition.toLong(); dragging = false },
+                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                        enabled = duration > 0L,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Text("-${formatTime((duration - position).coerceAtLeast(0L))}", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AudioPlayerContent(path: String, player: MediaController, onDismiss: () -> Unit) {
     var position by remember(player) { mutableLongStateOf(0L) }
@@ -172,23 +263,8 @@ private fun AudioPlayerContent(path: String, player: MediaController, onDismiss:
                 )
             }
             Column(Modifier.fillMaxWidth()) {
-                Slider(
-                    value = if (dragging) dragPosition else position.toFloat(),
-                    onValueChange = { dragging = true; dragPosition = it },
-                    onValueChangeFinished = {
-                        player.seekTo(dragPosition.toLong())
-                        position = dragPosition.toLong()
-                        dragging = false
-                    },
-                    valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                    enabled = duration > 0L,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -216,6 +292,27 @@ private fun AudioPlayerContent(path: String, player: MediaController, onDismiss:
                     ) {
                         Icon(Icons.Default.FastForward, contentDescription = "Înainte 10 secunde")
                     }
+                }
+            }
+                Slider(
+                    value = if (dragging) dragPosition else position.toFloat(),
+                    onValueChange = { dragging = true; dragPosition = it },
+                    onValueChangeFinished = {
+                        player.seekTo(dragPosition.toLong())
+                        position = dragPosition.toLong()
+                        dragging = false
+                    },
+                    valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                    enabled = duration > 0L,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
