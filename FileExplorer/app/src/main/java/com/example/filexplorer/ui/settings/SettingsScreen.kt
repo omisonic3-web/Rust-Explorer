@@ -94,7 +94,15 @@ class SettingsViewModel @Inject constructor(
 
     private fun cacheDir() = File(ctx.cacheDir, "remote")
     fun measureCache() { viewModelScope.launch(Dispatchers.IO) { cacheBytes.value = cacheDir().walkTopDown().filter { it.isFile }.sumOf { it.length() } } }
-    fun clearCache() { viewModelScope.launch(Dispatchers.IO) { cacheDir().deleteRecursively(); cacheBytes.value = 0 } }
+    fun clearCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dir = cacheDir()
+            val removed = !dir.exists() || dir.deleteRecursively()
+            cacheBytes.value = if (removed) 0L else runCatching {
+                dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            }.getOrDefault(cacheBytes.value)
+        }
+    }
 
     fun theme(v: ThemeMode) = viewModelScope.launch { prefs.setTheme(v) }
     fun dynamic(v: Boolean) = viewModelScope.launch { prefs.setDynamic(v) }
