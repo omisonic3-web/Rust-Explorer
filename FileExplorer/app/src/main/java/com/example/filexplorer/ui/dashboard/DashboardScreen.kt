@@ -1,6 +1,7 @@
 package com.example.filexplorer.ui.dashboard
 
 import android.os.Environment
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -107,8 +109,11 @@ fun DashboardScreen(onBrowse: (BrowseTarget) -> Unit, vm: DashboardViewModel = h
                         color = MaterialTheme.colorScheme.primaryContainer,
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                     ) {
-                        Icon(Icons.Default.Settings, contentDescription = "Rust Explorer", tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(10.dp).size(27.dp))
+                        Image(
+                            painter = painterResource(R.drawable.ic_launcher_foreground),
+                            contentDescription = "Rust Explorer",
+                            modifier = Modifier.padding(4.dp).size(42.dp),
+                        )
                     }
                     Column(Modifier.weight(1f)) {
                         Text("RUST EXPLORER", style = MaterialTheme.typography.titleLarge,
