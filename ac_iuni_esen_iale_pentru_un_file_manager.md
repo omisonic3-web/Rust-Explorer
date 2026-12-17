@@ -34,7 +34,61 @@ Un file manager modern trebuie să acopere **navigarea, operațiile de bază pe 
 * **Servere de rețea / Cloud** (*WebDAV, SMB, FTP/SFTP*): *Connect / Add server*, *Upload*, *Download*, *Copy/Move* între local și server.
 * **Analiză spațiu și duplicate**: *Storage insights / breakdown* și *Find duplicates*.
 
+## 6. Bara de acțiuni în mod selecție multiplă (*Bottom Action Bar*)
+
+Când utilizatorul are unul sau mai multe elemente selectate, afișează o bară inferioară dedicată (cu `navigationBarsPadding()` și ținte tactile de minimum **48dp**):
+
+### Top bar în mod selecție
+* **Închidere / Ieșire** (`✕`) din modul selecție.
+* **Contor** clar: ex. `3 selectate`.
+* **Select all / Invert selection** (în dreapta).
+
+### Acțiuni vizibile în Bottom Action Bar (ordine recomandată)
+1. **Copy** (*Copiază*)
+2. **Move** (*Mută*)
+3. **Share** (*Partajează*) — dezactivat/ascuns dacă selecția conține doar foldere ne-arhivate
+4. **Delete / Trash** (*Șterge / Mută la Coș*)
+5. **More (`⋮`)** — pentru acțiunile secundare în lot
+
+### Acțiuni din meniul `⋮` (în lot)
+* **Compress to ZIP** (*Arhivează*)
+* **Batch Rename** (dacă sunt ≥ 2 elemente)
+* **Add to Favorites / Pin** (dacă toate elementele sunt foldere)
+* **Details / Properties** (dimensiune totală, număr fișiere/foldere)
+
+## 7. Meniul contextual (fișier vs. folder vs. arhivă)
+
+Acțiunile din meniul contextual (apărut la tap pe `⋮` sau în *bottom sheet*) trebuie adaptate tipului de element, astfel încât utilizatorul să nu vadă opțiuni irelevante.
+
+### Pentru un fișier obișnuit
+* **Open** (*Deschide*) / **Open with…** (*Deschide cu…*)
+* **Share** (*Partajează*)
+* **Rename** (*Redenumește*)
+* **Copy** / **Move**
+* **Compress to ZIP** (*Arhivează*)
+* **Delete / Move to Trash**
+* **Details / Properties** (cale, dimensiune, MIME, dată, hash/checksum opțional)
+
+### Pentru un folder
+* **Open** (*Deschide*)
+* **Pin / Add to Favorites** (*Fixează / Favorite*)
+* **Rename** (*Redenumește*)
+* **Copy** / **Move**
+* **Compress to ZIP** (*Arhivează*)
+* **Delete / Move to Trash**
+* **Details / Properties** (conținut, număr de elemente, dimensiune totală)
+
+### Pentru o arhivă (`.zip`, `.7z`, `.tar`, `.tar.gz`, `.gz`, `.rar`)
+* **Extract here** (*Extrage aici*)
+* **Extract to…** (*Extrage în folder…*)
+* **Open / Browse archive** (*Răsfoiește conținutul* în viewer-ul de arhive)
+* **Share** (*Partajează*)
+* **Rename** (*Redenumește*)
+* **Copy** / **Move**
+* **Delete / Move to Trash**
+* **Details / Properties** (dimensiune arhivă, format; mențiune clară că **RAR este extract-only**)
+
 ## Principiu de UX: ce să păstrezi la vedere
 
-* **În *top bar* / *bottom action bar***: doar acțiunile frecvente (ex. *Search*, *View/Sort*, *New folder*, iar în mod selecție: *Move*, *Copy*, *Delete*, *Share*).
-* **În meniul overflow (`⋮`) sau *bottom sheet* contextual**: acțiunile mai rare (*Properties*, *Compress/Extract*, *Pin*, *Open with…*).
+* **În *top bar* / *bottom action bar***: doar acțiunile frecvente (ex. *Search*, *View/Sort*, *New folder*, iar în mod selecție: *Copy*, *Move*, *Share*, *Delete*).
+* **În meniul overflow (`⋮`) sau *bottom sheet* contextual**: acțiunile mai rare (*Properties*, *Compress/Extract*, *Pin*, *Open with…*, *Batch Rename*).
