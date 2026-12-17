@@ -247,7 +247,7 @@ private fun ContextActionBar(s: BrowserUiState.Content, vm: BrowserViewModel, on
     var more by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     Surface(tonalElevation = 3.dp) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (s.isRemote) {
                 ActionButton(Icons.Default.ContentCopy, "Copy", vm::copySelection)
                 ActionButton(Icons.Default.ContentCut, "Move", vm::cutSelection)
