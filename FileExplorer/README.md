@@ -4,6 +4,22 @@
 **Background ops: `OperationManager` + foreground service** (interactive conflict dialog needs a live coroutine, so WorkManager was not used).
 `minSdk 30`, `targetSdk 35`.
 
+## Android CI
+
+The `audit-fixes` branch includes a GitHub Actions workflow at `.github/workflows/android.yml`.
+It installs JDK 17, Android SDK 35 and Gradle 8.9, then runs the JVM unit tests and assembles a debug APK.
+No Gradle wrapper is currently checked in, so CI invokes the pinned Gradle distribution directly.
+
+To run the same checks locally from the repository root (with Android SDK 35 installed):
+
+```bash
+gradle --no-daemon -p FileExplorer testDebugUnitTest
+gradle --no-daemon -p FileExplorer assembleDebug
+```
+
+When the workflow completes successfully, the `rust-explorer-debug` artifact contains the debug APK.
+The optional Rust native engine is not built by this Android workflow; the app is expected to compile without it.
+
 ## Package layout
 ```
 domain/   model/ (FileItem, SortOption, Conflict*, TransferRequest ...)   repository/ (StorageRepository, StorageSource, TrashRepository,
