@@ -101,7 +101,7 @@ class WebDavStorageSource(override val account: RemoteAccount, password: String,
                     out.flush()
                 }
                 job.ensureActive()
-                check(Files.move(tmp.toPath(), target.toPath()).let { true }) { "Could not save ${target.name}" }
+                Files.move(tmp.toPath(), target.toPath())
             } finally { tmp.delete() }
             return 1
         }
@@ -152,7 +152,8 @@ class WebDavStorageSource(override val account: RemoteAccount, password: String,
             val target = RemotePaths.child(dir, name)
             if (f.isDirectory) {
                 client.mkcol(target)
-                return f.listFiles()?.sumOf { up(it, target, true) } ?: 0     // brand-new folder: no name collisions possible
+                val children = f.listFiles() ?: throw java.io.IOException("Could not read local folder: ${f.path}")
+                return children.sumOf { up(it, target, true) }     // brand-new folder: no name collisions possible
             }
             f.inputStream().use { client.upload(target, it, f.length()) { n -> job.ensureActive(); onBytes(n) } }
             return 1
