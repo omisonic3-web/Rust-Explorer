@@ -9,6 +9,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,15 +26,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import com.example.filexplorer.domain.model.FileCategory
 import com.example.filexplorer.util.formatBytes
 import com.example.filexplorer.util.formatDate
+import com.example.filexplorer.util.share
 import java.io.File
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ImageViewerScreen(path: String, onBack: () -> Unit) {
+    val context = LocalContext.current
     val images = remember(path) {
         File(path).parentFile?.listFiles()?.filter { it.isFile && FileCategory.fromExtension(it.extension) == FileCategory.IMAGES }
             ?.sortedBy { it.name.lowercase() }?.map { it.absolutePath } ?: listOf(path)
@@ -50,7 +54,10 @@ fun ImageViewerScreen(path: String, onBack: () -> Unit) {
         TopAppBar(
             title = { Text(File(current).name, maxLines = 1) },
             navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
-            actions = { IconButton({ showInfo = !showInfo }) { Icon(Icons.Default.Info, "Info") } },
+            actions = {
+                IconButton({ share(context, listOf(current)) }) { Icon(Icons.Default.Share, "Partajează imaginea") }
+                IconButton({ showInfo = !showInfo }) { Icon(Icons.Default.Info, "Info") }
+            },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black.copy(alpha = 0.5f), titleContentColor = Color.White,
                 navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
         )
