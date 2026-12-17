@@ -86,7 +86,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                 }
                 isVideo -> {
                     val activePlayer = player!!
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         Row(
                             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -141,56 +141,101 @@ private fun AudioPlayerContent(path: String, player: MediaController, onDismiss:
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
+    BoxWithConstraints(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi") }
-            Text("RUST EXPLORER  /  AUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 24.dp)
-                    .clip(MaterialTheme.shapes.extraLarge)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(100.dp), tint = MaterialTheme.colorScheme.primary)
+        val artworkHeight = (maxHeight * 0.30f).coerceIn(116.dp, 220.dp)
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi") }
+                Text(
+                    "RUST EXPLORER  /  AUDIO",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
-            Spacer(Modifier.height(28.dp))
-            Text(File(path).nameWithoutExtension, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(File(path).extension.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Column(Modifier.fillMaxWidth()) {
-            Slider(
-                value = if (dragging) dragPosition else position.toFloat(),
-                onValueChange = { dragging = true; dragPosition = it },
-                onValueChangeFinished = { player.seekTo(dragPosition.toLong()); position = dragPosition.toLong(); dragging = false },
-                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                enabled = duration > 0L,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                IconButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }) {
-                    Icon(Icons.Default.FastRewind, contentDescription = "Înapoi 10 secunde")
-                }
-                FilledIconButton(
-                    onClick = { if (player.isPlaying) player.pause() else player.play() },
-                    modifier = Modifier.size(72.dp),
+                Box(
+                    Modifier.width(artworkHeight).height(artworkHeight)
+                        .clip(MaterialTheme.shapes.extraLarge)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pauză" else "Redare", modifier = Modifier.size(36.dp))
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(76.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
-                IconButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) {
-                    Icon(Icons.Default.FastForward, contentDescription = "Înainte 10 secunde")
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    File(path).nameWithoutExtension,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    File(path).extension.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(Modifier.fillMaxWidth()) {
+                Slider(
+                    value = if (dragging) dragPosition else position.toFloat(),
+                    onValueChange = { dragging = true; dragPosition = it },
+                    onValueChangeFinished = {
+                        player.seekTo(dragPosition.toLong())
+                        position = dragPosition.toLong()
+                        dragging = false
+                    },
+                    valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                    enabled = duration > 0L,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                        modifier = Modifier.size(56.dp),
+                    ) {
+                        Icon(Icons.Default.FastRewind, contentDescription = "Înapoi 10 secunde")
+                    }
+                    Spacer(Modifier.width(28.dp))
+                    FilledIconButton(
+                        onClick = { if (player.isPlaying) player.pause() else player.play() },
+                        modifier = Modifier.size(68.dp),
+                    ) {
+                        Icon(
+                            if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (playing) "Pauză" else "Redare",
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(28.dp))
+                    IconButton(
+                        onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
+                        modifier = Modifier.size(56.dp),
+                    ) {
+                        Icon(Icons.Default.FastForward, contentDescription = "Înainte 10 secunde")
+                    }
                 }
             }
         }
