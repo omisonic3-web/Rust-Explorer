@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
@@ -46,6 +47,7 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.filexplorer.data.media.MediaPlaybackService
+import com.example.filexplorer.util.share
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,8 +126,8 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                 player == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                isVideo -> VideoPlayerContent(path, player!!) { player?.pause(); onDismiss() }
-                else -> AudioPlayerContent(path, player!!, artworkBytes, onDismiss)
+                isVideo -> VideoPlayerContent(path, player!!, onShare = { share(context, listOf(path)) }) { player?.pause(); onDismiss() }
+                else -> AudioPlayerContent(path, player!!, artworkBytes, onDismiss, onShare = { share(context, listOf(path)) })
             }
         }
     }
@@ -133,7 +135,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
 
 
 @Composable
-private fun VideoPlayerContent(path: String, player: MediaController, onDismiss: () -> Unit) {
+private fun VideoPlayerContent(path: String, player: MediaController, onShare: () -> Unit, onDismiss: () -> Unit) {
     var position by remember(player) { mutableLongStateOf(0L) }
     var duration by remember(player) { mutableLongStateOf(0L) }
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
@@ -182,8 +184,9 @@ private fun VideoPlayerContent(path: String, player: MediaController, onDismiss:
                     IconButton(onClick = onDismiss, modifier = Modifier.size(52.dp)) {
                         Icon(Icons.Default.ArrowBack, "Înapoi", tint = Color.White)
                     }
-                    Text(File(path).name, Modifier.weight(1f).padding(end = 12.dp),
+                    Text(File(path).name, Modifier.weight(1f).padding(end = 4.dp),
                         color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconButton(onClick = onShare, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Share, "Partajează fișierul", tint = Color.White) }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -248,6 +251,7 @@ private fun AudioPlayerContent(
     player: MediaController,
     artworkBytes: ByteArray?,
     onDismiss: () -> Unit,
+    onShare: () -> Unit,
 ) {
     var position by remember(player) { mutableLongStateOf(0L) }
     var duration by remember(player) { mutableLongStateOf(0L) }
@@ -282,26 +286,26 @@ private fun AudioPlayerContent(
         // status/navigation insets here: doing so pushes controls under the bars.
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
-        val compact = maxHeight < 560.dp
-        val artworkSize = if (compact) (maxHeight * 0.25f).coerceIn(88.dp, 136.dp)
-            else (maxHeight * 0.32f).coerceIn(132.dp, 210.dp)
+        val compact = maxHeight < 620.dp
+        val artworkSize = if (compact) (maxHeight * 0.22f).coerceIn(76.dp, 124.dp)
+            else (maxHeight * 0.28f).coerceIn(112.dp, 176.dp)
 
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi")
                 }
-                Text(
-                    "RUST EXPLORER  /  AUDIO",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Text("RUST EXPLORER / AUDIO", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary)
+                IconButton(onClick = onShare, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Default.Share, contentDescription = "Partajează fișierul")
+                }
             }
 
-            Spacer(Modifier.weight(0.7f))
+            Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
             Box(
                 Modifier.size(artworkSize)
                     .clip(MaterialTheme.shapes.extraLarge)
@@ -338,21 +342,21 @@ private fun AudioPlayerContent(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.weight(0.8f))
+            Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
 
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(bottom = 2.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
                     onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(if (compact) 48.dp else 56.dp),
                 ) { Icon(Icons.Default.FastRewind, contentDescription = "Înapoi 10 secunde") }
-                Spacer(Modifier.width(24.dp))
+                Spacer(Modifier.width(if (compact) 12.dp else 20.dp))
                 FilledIconButton(
                     onClick = { if (player.isPlaying) player.pause() else player.play() },
-                    modifier = Modifier.size(72.dp),
+                    modifier = Modifier.size(if (compact) 60.dp else 72.dp),
                 ) {
                     Icon(
                         if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -363,7 +367,7 @@ private fun AudioPlayerContent(
                 Spacer(Modifier.width(24.dp))
                 IconButton(
                     onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(if (compact) 48.dp else 56.dp),
                 ) { Icon(Icons.Default.FastForward, contentDescription = "Înainte 10 secunde") }
             }
 
