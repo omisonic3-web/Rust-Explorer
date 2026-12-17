@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths><root-path name="root" path="." /></paths>
+<paths>
+    <!-- The file manager operates on shared/removable storage volumes under /storage.
+         Do not expose the device filesystem root (/, /data, /system, etc.) to recipients. -->
+    <root-path name="storage_volumes" path="storage/" />
+</paths>
