@@ -52,7 +52,11 @@ class FileTransferEngine @Inject constructor() {
                         out.fd.sync()
                     }
                 }
-                check(temp.setLastModified(src.lastModified())) { "Could not preserve file timestamp" }
+                temp.setLastModified(src.lastModified())
+                // Do not remove an existing destination until the replacement is fully copied.
+                if (dst.exists()) {
+                    check(dst.deleteRecursively() || !dst.exists()) { "Could not remove existing destination: ${dst.name}" }
+                }
                 check(temp.renameTo(dst)) { "Could not move completed temporary file into place" }
             } finally {
                 if (temp.exists()) temp.delete()
@@ -105,8 +109,12 @@ class FileTransferEngine @Inject constructor() {
                             return
                         }
                         ConflictDecision.REPLACE -> {
-                            check(target.deleteRecursively() || !target.exists()) {
-                                "Could not remove existing destination: ${target.name}"
+                            // File replacement is deferred until the temporary copy is complete.
+                            // Directory replacement still needs the old tree removed before creating the new one.
+                            if (src.isDirectory) {
+                                check(target.deleteRecursively() || !target.exists()) {
+                                    "Could not remove existing destination: ${target.name}"
+                                }
                             }
                         }
                         ConflictDecision.KEEP_BOTH -> target = uniqueSibling(target)
