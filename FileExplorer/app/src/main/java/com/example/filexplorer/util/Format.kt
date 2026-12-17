@@ -24,10 +24,11 @@ fun mimeOf(path: String): String =
 fun uriFor(ctx: Context, path: String) = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", File(path))
 
 fun share(ctx: Context, paths: List<String>) {
-    val uris = ArrayList(paths.filter { File(it).isFile }.map { uriFor(ctx, it) })
+    val files = paths.map(::File).filter { it.isFile }
+    val uris = ArrayList(files.map { uriFor(ctx, it.absolutePath) })
     if (uris.isEmpty()) return
     val intent = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
-        type = if (uris.size == 1) mimeOf(paths.first()) else "*/*"
+        type = if (files.size == 1) mimeOf(files.first().name) else "*/*"
         if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris.first()) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
