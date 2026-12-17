@@ -1,5 +1,12 @@
 package com.example.filexplorer.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.graphics.pdf.PdfRenderer
+import android.media.MediaMetadataRetriever
+import android.os.ParcelFileDescriptor
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -11,9 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -22,6 +31,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
@@ -50,20 +61,78 @@ fun iconFor(c: FileCategory): ImageVector = when (c) {
 
 @Composable
 fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
-    Box(modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-        if (!item.isDirectory && !com.example.filexplorer.data.remote.RemotePaths.isRemote(item.path) && (item.category == FileCategory.IMAGES || item.category == FileCategory.VIDEOS)) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(File(item.path)).size(256)
-                    .memoryCacheKey(item.path + item.modifiedMs).diskCacheKey(item.path + item.modifiedMs)
-                    .apply { if (item.category == FileCategory.VIDEOS) videoFrameMillis(1000) }.build(),
-                contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+    val remote = com.example.filexplorer.data.remote.RemotePaths.isRemote(item.path)
+    val previewable = !item.isDirectory && !remote && (
+        item.category == FileCategory.IMAGES ||
+            item.category == FileCategory.VIDEOS ||
+            item.category == FileCategory.AUDIO ||
+            item.name.endsWith(".pdf", ignoreCase = true)
+        )
+    val thumbnail by produceState<Bitmap?>(initialValue = null, item.path, item.modifiedMs, previewable) {
+        value = if (previewable) withContext(Dispatchers.IO) { loadFileThumbnail(item) } else null
+    }
+    Box(
+        modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (thumbnail != null) {
+            androidx.compose.foundation.Image(
+                bitmap = thumbnail!!.asImageBitmap(),
+                contentDescription = "Preview: ${item.name}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Icon(iconFor(item), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(size * 0.5f))
+            Icon(
+                iconFor(item),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(size * 0.5f),
+            )
         }
     }
 }
+
+private fun loadFileThumbnail(item: FileItem): Bitmap? = runCatching {
+    val file = File(item.path)
+    when {
+        item.category == FileCategory.IMAGES -> {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            val sample = generateSequence(1) { it * 2 }
+                .takeWhile { bounds.outWidth / it > 320 || bounds.outHeight / it > 320 }
+                .lastOrNull() ?: 1
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
+        item.category == FileCategory.VIDEOS -> MediaMetadataRetriever().use { retriever ->
+            retriever.setDataSource(file.absolutePath)
+            retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        }
+        item.category == FileCategory.AUDIO -> MediaMetadataRetriever().use { retriever ->
+            retriever.setDataSource(file.absolutePath)
+            retriever.embeddedPicture?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+        }
+        item.name.endsWith(".pdf", ignoreCase = true) -> {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                PdfRenderer(descriptor).use { renderer ->
+                    if (renderer.pageCount == 0) null else renderer.openPage(0).use { page ->
+                        val scale = 320f / page.width.coerceAtLeast(1)
+                        Bitmap.createBitmap(
+                            320,
+                            (page.height * scale).toInt().coerceAtLeast(1),
+                            Bitmap.Config.ARGB_8888,
+                        ).also { bitmap ->
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                }
+            }
+        }
+        else -> null
+    }
+}.getOrNull()
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
