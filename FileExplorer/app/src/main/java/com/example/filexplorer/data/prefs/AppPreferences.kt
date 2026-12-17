@@ -16,7 +16,7 @@ private val Context.store by preferencesDataStore("settings")
 
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val density: DensityMode = DensityMode.COMFORTABLE,
     val showHidden: Boolean = false,
     val useRustEngine: Boolean = false,
@@ -34,7 +34,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val ctx: Co
     val settings: Flow<AppSettings> = ctx.store.data.map { p ->
         AppSettings(
             theme = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
-            dynamicColor = p[DYNAMIC] ?: true,
+            dynamicColor = p[DYNAMIC] ?: false,
             density = p[DENSITY]?.let { runCatching { DensityMode.valueOf(it) }.getOrNull() } ?: DensityMode.COMFORTABLE,
             showHidden = p[HIDDEN] ?: false,
             useRustEngine = p[USE_RUST] ?: false,
