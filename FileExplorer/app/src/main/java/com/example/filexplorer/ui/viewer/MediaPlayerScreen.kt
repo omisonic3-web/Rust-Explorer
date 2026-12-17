@@ -1,0 +1,203 @@
+package com.example.filexplorer.ui.viewer
+
+import android.content.ComponentName
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.example.filexplorer.data.media.MediaPlaybackService
+import kotlinx.coroutines.delay
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val isVideo = remember(path) {
+        File(path).extension.lowercase() in setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v")
+    }
+    var player by remember { mutableStateOf<MediaController?>(null) }
+    var connectionError by remember { mutableStateOf<String?>(null) }
+    val controllerFuture = remember(path) {
+        val token = SessionToken(context, ComponentName(context, MediaPlaybackService::class.java))
+        MediaController.Builder(context, token).buildAsync()
+    }
+
+    DisposableEffect(controllerFuture) {
+        controllerFuture.addListener({
+            runCatching {
+                val connected = controllerFuture.get()
+                player = connected
+                val media = MediaItem.Builder()
+                    .setUri(Uri.fromFile(File(path)))
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(File(path).name).build())
+                    .build()
+                connected.setMediaItem(media)
+                connected.prepare()
+                connected.play()
+            }.onFailure { connectionError = it.message ?: "Nu pot porni playerul media" }
+        }, ContextCompat.getMainExecutor(context))
+        onDispose { MediaController.releaseFuture(controllerFuture) }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            when {
+                connectionError != null -> Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("Redarea nu a putut porni", style = MaterialTheme.typography.titleLarge)
+                    Text(connectionError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onDismiss) { Text("Închide") }
+                }
+                player == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                isVideo -> {
+                    val activePlayer = player!!
+                    Column(Modifier.fillMaxSize()) {
+                        Row(
+                            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi") }
+                            Text(File(path).name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        AndroidView(
+                            factory = { viewContext ->
+                                PlayerView(viewContext).apply {
+                                    this.player = activePlayer
+                                    useController = true
+                                    controllerShowTimeoutMs = 3500
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                }
+                            },
+                            update = { it.player = activePlayer },
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                        )
+                    }
+                }
+                else -> AudioPlayerContent(path, player!!, onDismiss)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioPlayerContent(path: String, player: MediaController, onDismiss: () -> Unit) {
+    var position by remember(player) { mutableLongStateOf(0L) }
+    var duration by remember(player) { mutableLongStateOf(0L) }
+    var playing by remember(player) { mutableStateOf(player.isPlaying) }
+    var dragging by remember { mutableStateOf(false) }
+    var dragPosition by remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                duration = player.duration.coerceAtLeast(0L)
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            if (!dragging) position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.coerceAtLeast(0L)
+            playing = player.isPlaying
+            delay(400)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi") }
+            Text("RUST EXPLORER  /  AUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 24.dp)
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(100.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(28.dp))
+            Text(File(path).nameWithoutExtension, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(File(path).extension.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Slider(
+                value = if (dragging) dragPosition else position.toFloat(),
+                onValueChange = { dragging = true; dragPosition = it },
+                onValueChangeFinished = { player.seekTo(dragPosition.toLong()); position = dragPosition.toLong(); dragging = false },
+                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                enabled = duration > 0L,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }) {
+                    Icon(Icons.Default.FastRewind, contentDescription = "Înapoi 10 secunde")
+                }
+                FilledIconButton(
+                    onClick = { if (player.isPlaying) player.pause() else player.play() },
+                    modifier = Modifier.size(72.dp),
+                ) {
+                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pauză" else "Redare", modifier = Modifier.size(36.dp))
+                }
+                IconButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }) {
+                    Icon(Icons.Default.FastForward, contentDescription = "Înainte 10 secunde")
+                }
+            }
+        }
+    }
+}
+
+private fun formatTime(ms: Long): String {
+    val total = (ms / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(total / 60L, total % 60L)
+}

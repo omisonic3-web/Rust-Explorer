@@ -32,7 +32,7 @@ import com.example.filexplorer.domain.model.*
 import com.example.filexplorer.domain.usecase.BatchRenamePlanner
 import com.example.filexplorer.ui.components.*
 import com.example.filexplorer.ui.viewer.ArchiveSheet
-import com.example.filexplorer.ui.viewer.MediaPreviewSheet
+import com.example.filexplorer.ui.viewer.MediaPlayerScreen
 import com.example.filexplorer.util.openExternally
 import com.example.filexplorer.util.share
 
@@ -139,7 +139,7 @@ fun BrowserScreen(
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } })
         is Dialog.Details -> DetailsSheet(d.d, loadChecksums = { vm.withChecksums(d.d.item.path) }, onDismiss = { dialog = null })
         is Dialog.Archive -> ArchiveSheet(d.path, onExtract = { entries -> vm.extractHere(d.path, entries); dialog = null }, onDismiss = { dialog = null })
-        is Dialog.Media -> MediaPreviewSheet(d.path, onDismiss = { dialog = null })
+        is Dialog.Media -> MediaPlayerScreen(d.path, onDismiss = { dialog = null })
         null -> Unit
     }
 }
