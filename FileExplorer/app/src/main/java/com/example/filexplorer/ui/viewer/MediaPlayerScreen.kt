@@ -2,7 +2,10 @@ package com.example.filexplorer.ui.viewer
 
 import android.content.ComponentName
 import android.net.Uri
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,7 +40,10 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.filexplorer.data.media.MediaPlaybackService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,6 +55,8 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
     }
     var player by remember { mutableStateOf<MediaController?>(null) }
     var connectionError by remember { mutableStateOf<String?>(null) }
+    var artworkBytes by remember(path) { mutableStateOf<ByteArray?>(null) }
+    val scope = rememberCoroutineScope()
     val controllerFuture = remember(path) {
         val token = SessionToken(context, ComponentName(context, MediaPlaybackService::class.java))
         MediaController.Builder(context, token).buildAsync()
@@ -57,13 +67,21 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
             runCatching {
                 val connected = controllerFuture.get()
                 player = connected
-                val media = MediaItem.Builder()
-                    .setUri(Uri.fromFile(File(path)))
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(File(path).name).build())
-                    .build()
-                connected.setMediaItem(media)
-                connected.prepare()
-                connected.play()
+                scope.launch {
+                    val artwork = if (isVideo) null else withContext(Dispatchers.IO) { readEmbeddedArtwork(path) }
+                    artworkBytes = artwork
+                    val metadata = MediaMetadata.Builder()
+                        .setTitle(File(path).nameWithoutExtension)
+                        .setArtworkData(artwork, 3)
+                        .build()
+                    val media = MediaItem.Builder()
+                        .setUri(Uri.fromFile(File(path)))
+                        .setMediaMetadata(metadata)
+                        .build()
+                    connected.setMediaItem(media)
+                    connected.prepare()
+                    connected.play()
+                }
             }.onFailure { connectionError = it.message ?: "Nu pot porni playerul media" }
         }, ContextCompat.getMainExecutor(context))
         onDispose { MediaController.releaseFuture(controllerFuture) }
@@ -88,7 +106,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                     CircularProgressIndicator()
                 }
                 isVideo -> VideoPlayerContent(path, player!!) { player?.pause(); onDismiss() }
-                else -> AudioPlayerContent(path, player!!, onDismiss)
+                else -> AudioPlayerContent(path, player!!, artworkBytes, onDismiss)
             }
         }
     }
@@ -186,12 +204,20 @@ private fun VideoPlayerContent(path: String, player: MediaController, onDismiss:
 }
 
 @Composable
-private fun AudioPlayerContent(path: String, player: MediaController, onDismiss: () -> Unit) {
+private fun AudioPlayerContent(
+    path: String,
+    player: MediaController,
+    artworkBytes: ByteArray?,
+    onDismiss: () -> Unit,
+) {
     var position by remember(player) { mutableLongStateOf(0L) }
     var duration by remember(player) { mutableLongStateOf(0L) }
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
     var dragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(0f) }
+    val artwork = remember(artworkBytes) {
+        artworkBytes?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -216,108 +242,120 @@ private fun AudioPlayerContent(path: String, player: MediaController, onDismiss:
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        val artworkHeight = (maxHeight * 0.30f).coerceIn(116.dp, 220.dp)
+        val compact = maxHeight < 560.dp
+        val artworkSize = if (compact) (maxHeight * 0.25f).coerceIn(88.dp, 136.dp)
+            else (maxHeight * 0.32f).coerceIn(132.dp, 210.dp)
+
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi") }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi")
+                }
                 Text(
                     "RUST EXPLORER  /  AUDIO",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+
+            Spacer(Modifier.weight(0.7f))
+            Box(
+                Modifier.size(artworkSize)
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier.width(artworkHeight).height(artworkHeight)
-                        .clip(MaterialTheme.shapes.extraLarge)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) {
+                if (artwork != null) {
+                    Image(
+                        bitmap = artwork,
+                        contentDescription = "Coperta albumului",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
                     Icon(
                         Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(76.dp),
+                        contentDescription = "Fișier audio",
+                        modifier = Modifier.size(64.dp),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    File(path).nameWithoutExtension,
-                    style = MaterialTheme.typography.headlineSmall,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    File(path).extension.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
-            Column(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Icon(Icons.Default.FastRewind, contentDescription = "Înapoi 10 secunde")
-                    }
-                    Spacer(Modifier.width(28.dp))
-                    FilledIconButton(
-                        onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(68.dp),
-                    ) {
-                        Icon(
-                            if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (playing) "Pauză" else "Redare",
-                            modifier = Modifier.size(34.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(28.dp))
-                    IconButton(
-                        onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Icon(Icons.Default.FastForward, contentDescription = "Înainte 10 secunde")
-                    }
-                }
-            }
-                Slider(
-                    value = if (dragging) dragPosition else position.toFloat(),
-                    onValueChange = { dragging = true; dragPosition = it },
-                    onValueChangeFinished = {
-                        player.seekTo(dragPosition.toLong())
-                        position = dragPosition.toLong()
-                        dragging = false
-                    },
-                    valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                    enabled = duration > 0L,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(if (compact) 10.dp else 18.dp))
+            Text(
+                File(path).nameWithoutExtension,
+                style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                File(path).extension.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.weight(0.8f))
+
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                    modifier = Modifier.size(56.dp),
+                ) { Icon(Icons.Default.FastRewind, contentDescription = "Înapoi 10 secunde") }
+                Spacer(Modifier.width(24.dp))
+                FilledIconButton(
+                    onClick = { if (player.isPlaying) player.pause() else player.play() },
+                    modifier = Modifier.size(72.dp),
+                ) {
+                    Icon(
+                        if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (playing) "Pauză" else "Redare",
+                        modifier = Modifier.size(38.dp),
+                    )
                 }
+                Spacer(Modifier.width(24.dp))
+                IconButton(
+                    onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) },
+                    modifier = Modifier.size(56.dp),
+                ) { Icon(Icons.Default.FastForward, contentDescription = "Înainte 10 secunde") }
             }
+
+            Slider(
+                value = if (dragging) dragPosition else position.toFloat(),
+                onValueChange = { dragging = true; dragPosition = it },
+                onValueChangeFinished = {
+                    player.seekTo(dragPosition.toLong())
+                    position = dragPosition.toLong()
+                    dragging = false
+                },
+                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                enabled = duration > 0L,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
+
+private suspend fun readEmbeddedArtwork(path: String): ByteArray? = runCatching {
+    withContext(Dispatchers.IO) {
+        MediaMetadataRetriever().use { retriever ->
+            retriever.setDataSource(path)
+            retriever.embeddedPicture
+        }
+    }
+}.getOrNull()
+
 
 private fun formatTime(ms: Long): String {
     val total = (ms / 1000L).coerceAtLeast(0L)
