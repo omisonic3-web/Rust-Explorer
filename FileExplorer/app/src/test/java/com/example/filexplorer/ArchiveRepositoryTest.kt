@@ -34,6 +34,18 @@ class ArchiveRepositoryTest {
         assertFalse(File(dest, "one.txt").exists()); assertTrue(File(dest, "two.txt").exists())
     }
 
+    @Test fun `extract replaces an existing file with the complete archive entry`() = runTest {
+        val source = tmp.newFile("source.txt").apply { writeText("new complete content") }
+        val zip = File(tmp.root, "replace.zip")
+        assertTrue(repo.compress(listOf(source.absolutePath), zip.absolutePath, ArchiveFormat.ZIP).isSuccess)
+
+        val dest = File(tmp.root, "dest").apply { mkdirs() }
+        File(dest, "source.txt").writeText("old content")
+        assertEquals(1, repo.extract(zip.absolutePath, dest.absolutePath, null).getOrThrow())
+        assertEquals("new complete content", File(dest, "source.txt").readText())
+        assertTrue(dest.listFiles()!!.none { it.name.endsWith(".extracting") })
+    }
+
     @Test fun `zip slip entries are rejected and nothing escapes`() = runTest {
         val evil = File(tmp.root, "evil.zip")
         ZipOutputStream(evil.outputStream()).use { it.putNextEntry(ZipEntry("../escaped.txt")); it.write("x".toByteArray()); it.closeEntry() }
