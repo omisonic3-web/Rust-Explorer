@@ -282,7 +282,10 @@ pub fn find_duplicates(root: String, token: Arc<CancelToken>) -> Result<Vec<Dupl
                             Err(_) => Ok(None), // unreadable file: skip this candidate
                         }
                     })
-                    .collect::<Result<Vec<_>, _>>()?;
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_iter()
+                    .flatten()
+                    .collect();
                 let mut by_fp: HashMap<blake3::Hash, Vec<PathBuf>> = HashMap::new();
                 for (fp, path) in fingerprinted {
                     by_fp.entry(fp).or_default().push(path);
