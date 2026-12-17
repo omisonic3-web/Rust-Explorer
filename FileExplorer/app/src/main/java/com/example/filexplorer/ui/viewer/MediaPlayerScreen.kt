@@ -11,8 +11,6 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,7 +34,6 @@ import androidx.media3.ui.PlayerView
 import com.example.filexplorer.data.media.MediaPlaybackService
 import kotlinx.coroutines.delay
 import java.io.File
-import com.google.common.util.concurrent.ListenableFuture
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +85,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                     CircularProgressIndicator()
                 }
                 isVideo -> {
+                    val activePlayer = player!!
                     Column(Modifier.fillMaxSize()) {
                         Row(
                             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -99,13 +97,13 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                         AndroidView(
                             factory = { viewContext ->
                                 PlayerView(viewContext).apply {
-                                    player = this@MediaPlayerScreen.player
+                                    this.player = activePlayer
                                     useController = true
                                     controllerShowTimeoutMs = 3500
                                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                                 }
                             },
-                            update = { it.player = player },
+                            update = { it.player = activePlayer },
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
                     }
