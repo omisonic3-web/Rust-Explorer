@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,13 +71,14 @@ fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modif
     val thumbnail by produceState<Bitmap?>(initialValue = null, item.path, item.modifiedMs, previewable) {
         value = if (previewable) withContext(Dispatchers.IO) { loadFileThumbnail(item) } else null
     }
+    val previewBitmap = thumbnail
     Box(
         modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
-        if (thumbnail != null) {
+        if (previewBitmap != null) {
             androidx.compose.foundation.Image(
-                bitmap = thumbnail!!.asImageBitmap(),
+                bitmap = previewBitmap.asImageBitmap(),
                 contentDescription = "Preview: ${item.name}",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
