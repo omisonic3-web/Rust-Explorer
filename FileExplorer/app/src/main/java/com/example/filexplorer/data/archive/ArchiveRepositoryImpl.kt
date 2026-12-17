@@ -223,6 +223,7 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
                 } finally {
                     temporary.delete()
                 }
+                Unit
             }
         }
 }
