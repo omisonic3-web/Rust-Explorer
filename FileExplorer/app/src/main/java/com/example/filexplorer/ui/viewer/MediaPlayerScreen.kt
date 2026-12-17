@@ -257,8 +257,9 @@ private fun AudioPlayerContent(
     }
 
     BoxWithConstraints(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+        // The player dialog owns immersive system-bar visibility. Do not re-apply
+        // status/navigation insets here: doing so pushes controls under the bars.
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
         val compact = maxHeight < 560.dp
         val artworkSize = if (compact) (maxHeight * 0.25f).coerceIn(88.dp, 136.dp)
