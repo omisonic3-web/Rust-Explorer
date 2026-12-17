@@ -3,6 +3,7 @@ package com.example.filexplorer.ui.viewer
 import android.content.ComponentName
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -11,11 +12,13 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,30 +87,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                 player == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                isVideo -> {
-                    val activePlayer = player!!
-                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                        Row(
-                            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Înapoi") }
-                            Text(File(path).name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        AndroidView(
-                            factory = { viewContext ->
-                                PlayerView(viewContext).apply {
-                                    this.player = activePlayer
-                                    useController = true
-                                    controllerShowTimeoutMs = 3500
-                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                }
-                            },
-                            update = { it.player = activePlayer },
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                        )
-                    }
-                }
+                isVideo -> VideoPlayerContent(path, player!!, onDismiss)
                 else -> AudioPlayerContent(path, player!!, onDismiss)
             }
         }
