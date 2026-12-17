@@ -70,7 +70,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (isVideo) player?.pause(); onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -87,7 +87,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                 player == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                isVideo -> VideoPlayerContent(path, player!!, onDismiss)
+                isVideo -> VideoPlayerContent(path, player!!) { player?.pause(); onDismiss() }
                 else -> AudioPlayerContent(path, player!!, onDismiss)
             }
         }
