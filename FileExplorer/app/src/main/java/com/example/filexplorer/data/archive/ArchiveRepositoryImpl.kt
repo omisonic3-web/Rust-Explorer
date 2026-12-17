@@ -14,6 +14,9 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import java.io.File
 import java.io.InputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -92,12 +95,43 @@ class ArchiveRepositoryImpl @Inject constructor() : ArchiveRepository {
                     // zip-slip guard: never write outside the destination
                     require(target.path == dest.path || target.path.startsWith(dest.path + File.separator)) { "Unsafe entry path: ${entry.name}" }
                     if (entry.isDirectory) { target.mkdirs(); return@forEachEntry }
-                    target.parentFile?.mkdirs()
-                    open().let { input ->
-                        target.outputStream().use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n); onBytes(n.toLong()) }
+                    val parent = target.parentFile
+                        ?: throw IllegalArgumentException("Invalid destination for archive entry: ${entry.name}")
+                    require(parent.mkdirs() || parent.isDirectory) { "Could not create destination folder: ${parent.path}" }
+
+                    // Write beside the destination first. A corrupt/cancelled entry must
+                    // never truncate an existing file or leave a partially extracted one.
+                    val temporary = Files.createTempFile(parent.toPath(), ".${target.name}.", ".extracting").toFile()
+                    try {
+                        open().use { input ->
+                            temporary.outputStream().use { out ->
+                                val buf = ByteArray(64 * 1024)
+                                while (true) {
+                                    currentCoroutineContext().ensureActive()
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    onBytes(n.toLong())
+                                }
+                                out.fd.sync()
+                            }
                         }
+                        try {
+                            Files.move(
+                                temporary.toPath(),
+                                target.toPath(),
+                                StandardCopyOption.ATOMIC_MOVE,
+                                StandardCopyOption.REPLACE_EXISTING
+                            )
+                        } catch (_: AtomicMoveNotSupportedException) {
+                            Files.move(
+                                temporary.toPath(),
+                                target.toPath(),
+                                StandardCopyOption.REPLACE_EXISTING
+                            )
+                        }
+                    } finally {
+                        temporary.delete()
                     }
                     count++
                 }
