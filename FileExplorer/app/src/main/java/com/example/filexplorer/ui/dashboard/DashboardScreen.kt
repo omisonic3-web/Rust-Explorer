@@ -114,11 +114,21 @@ fun DashboardScreen(onBrowse: (BrowseTarget) -> Unit, vm: DashboardViewModel = h
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text("RUST EXPLORER", style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface)
-                        Text("FILE SYSTEM  //  LOCAL-FIRST TOOLKIT", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("My storage", style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface)
+                            Surface(
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Text("Rust Explorer", modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Text("YOUR FILES  ·  READY TO EXPLORE", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("LOCAL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -144,10 +154,10 @@ fun DashboardScreen(onBrowse: (BrowseTarget) -> Unit, vm: DashboardViewModel = h
         item { Text("STORAGE VOLUMES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
         items(s.volumes, key = { it.id }) { v -> VolumeCard(v, s.breakdowns[v.id], onBrowse) }
         item { Text("Quick access", style = MaterialTheme.typography.titleMedium) }
-        items(tiles.chunked(3)) { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(tiles.chunked(2)) { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { t -> TileButton(t, Modifier.weight(1f)) { onBrowse(t.target) } }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         item {
@@ -236,8 +246,46 @@ private fun AddServerDialog(onDismiss: () -> Unit, onAdd: suspend (NewRemoteServ
 
 @Composable
 private fun TileButton(t: Tile, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick, modifier.height(72.dp), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(t.icon, null); Text(t.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+    val cs = MaterialTheme.colorScheme
+    val accent = when (t.label.substringBefore(" ")) {
+        "Videos" -> cs.tertiary
+        "Audio" -> cs.secondary
+        "Images" -> Color(0xFFB88A42)
+        "APKs" -> Color(0xFF4F987B)
+        "Downloads" -> Color(0xFF6488C5)
+        "Documents" -> cs.primary
+        "Trash" -> cs.error
+        else -> cs.primary
+    }
+    Card(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 94.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow),
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.75f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                modifier = Modifier.size(44.dp),
+                shape = MaterialTheme.shapes.large,
+                color = accent.copy(alpha = if (cs.background == Color.Black) 0.22f else 0.13f),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(t.icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(t.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text("Browse files", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = "Open ${t.label}",
+                tint = cs.onSurfaceVariant.copy(alpha = 0.7f))
+        }
     }
 }
 
