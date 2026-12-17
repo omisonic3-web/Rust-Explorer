@@ -7,18 +7,22 @@
 ## Android CI
 
 The `audit-fixes` branch includes a GitHub Actions workflow at `.github/workflows/android.yml`.
-It installs JDK 17, Android SDK 35 and Gradle 8.9, then runs the JVM unit tests and assembles a debug APK.
-No Gradle wrapper is currently checked in, so CI invokes the pinned Gradle distribution directly.
+It installs JDK 17, Android SDK 35, NDK 27.2, Rust stable (including Android targets), and Gradle 8.9.
+CI runs Rust unit tests, builds `libfileexplorer_core.so` for `arm64-v8a`, `armeabi-v7a`, and `x86_64`, runs JVM tests, assembles the APK, and verifies that all three native libraries are packaged.
+No Gradle wrapper is currently checked in, so CI invokes Gradle 8.9 directly.
 
-To run the same checks locally from the repository root (with Android SDK 35 installed):
+To build locally, install Rust 1.85+, the Android NDK, the three Rust Android targets, and `cargo-ndk`, then run:
 
 ```bash
-gradle --no-daemon -p FileExplorer testDebugUnitTest
-gradle --no-daemon -p FileExplorer assembleDebug
+cd FileExplorer/core
+cargo test --release
+./build-android.sh
+cd ..
+gradle --no-daemon testDebugUnitTest
+gradle --no-daemon assembleDebug
 ```
 
-When the workflow completes successfully, the `rust-explorer-debug` artifact contains the debug APK.
-The optional Rust native engine is not built by this Android workflow; the app is expected to compile without it.
+The Android workflow publishes the `rust-explorer-debug-native` artifact. The APK includes the Rust engine for the three listed ABIs; on devices with one of those ABIs, Settings → Performance can load it and run the Kotlin/Rust comparison.
 
 ## Package layout
 ```
@@ -59,7 +63,7 @@ search clear button; settings grouped into Appearance / Files / Storage / About,
 ## Rust engine pilot (`core/`)
 Optional native engine for **storage scan** and **duplicate search** (parallel walk, BLAKE3, cancellable), exposed to Kotlin through UniFFI.
 * The app builds and runs **without** it; Settings → Performance shows the switch disabled until `libfileexplorer_core.so` is present.
-* Build the library: `core/build-android.sh` (setup steps in the script header), then rebuild the app.
+* Build the library locally with `core/build-android.sh` (setup steps in the script header), then rebuild the app. CI performs this step automatically.
 * Settings → "Compare engines" runs the same scan and duplicate search with Kotlin and Rust on your storage, shows both timings and checks the results are identical.
 * If the Rust engine ever fails at runtime, the repositories fall back to the Kotlin implementation automatically.
 * Rust tests: `cd core && cargo test --release` (needs Rust 1.85+). Desktop timing: `cargo run --release --example bench -- <folder>`.
