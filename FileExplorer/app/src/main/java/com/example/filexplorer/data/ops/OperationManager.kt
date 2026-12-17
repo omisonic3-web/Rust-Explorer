@@ -194,7 +194,7 @@ class OperationManager @Inject constructor(
                         else -> error = "Cannot mix server and phone items in one paste"
                     }
                     val verb = if (op.move) "Moved" else "Copied"
-                    if (error == null) done("$verb $count item(s)") else done(if (count > 0) "$verb $count, then: $error" else error!!, count == 0)
+                    if (error == null) done("$verb $count item(s)") else done(if (count > 0) "$verb $count, then: $error" else error!!, true)
                 }
                 is FileOperation.Download -> {
                     val src = remotes.source(op.accountId)
