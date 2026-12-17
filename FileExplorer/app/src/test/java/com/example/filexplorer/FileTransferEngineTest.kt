@@ -77,4 +77,21 @@ class FileTransferEngineTest {
         run(TransferType.COPY, listOf(src), dstRoot, ConflictDecision.SKIP, asked)
         assertEquals(1, asked.size); assertEquals("dx", File(existing, "x.txt").readText()); assertEquals("sy", File(existing, "y.txt").readText())
     }
+    @Test fun `move merge keeps source folder when a child is skipped`() = runTest {
+        val src = tmp.newFolder("source")
+        File(src, "conflict.txt").writeText("source version")
+        val dstRoot = tmp.newFolder("destination")
+        val dst = File(dstRoot, "source").apply { mkdirs() }
+        File(dst, "conflict.txt").writeText("destination version")
+
+        val result = run(TransferType.MOVE, listOf(src), dstRoot, ConflictDecision.SKIP)
+
+        assertTrue("Skipped source file must remain available", src.exists())
+        assertEquals("source version", File(src, "conflict.txt").readText())
+        assertEquals("destination version", File(dst, "conflict.txt").readText())
+        assertTrue("Incomplete folder move must be reported", result.failed.isNotEmpty())
+        assertFalse("Incomplete folder must not be reported as completed",
+            result.completed.any { it.first == src.absolutePath })
+    }
+
 }
