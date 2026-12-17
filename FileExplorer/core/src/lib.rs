@@ -118,6 +118,11 @@ fn scan_dir(dir: &Path, ctx: &ScanCtx) {
     let Ok(rd) = fs::read_dir(dir) else { return }; // unreadable folders are skipped, like Kotlin's `canRead()` filter
     let mut subdirs: Vec<PathBuf> = Vec::new();
     for entry in rd.flatten() {
+        // Check inside wide directories too; a single folder may contain hundreds of
+        // thousands of entries, so checking only at recursion boundaries delays cancel.
+        if ctx.token.is_cancelled() {
+            return;
+        }
         let Ok(ft) = entry.file_type() else { continue };
         if ft.is_dir() {
             subdirs.push(entry.path());
@@ -194,6 +199,9 @@ fn collect_files(dir: &Path, token: &CancelToken) -> Vec<(PathBuf, u64)> {
     let mut files = Vec::new();
     let mut subdirs = Vec::new();
     for entry in rd.flatten() {
+        if token.is_cancelled() {
+            break;
+        }
         let Ok(ft) = entry.file_type() else { continue };
         if ft.is_dir() {
             if entry.file_name() != TRASH_DIR {
