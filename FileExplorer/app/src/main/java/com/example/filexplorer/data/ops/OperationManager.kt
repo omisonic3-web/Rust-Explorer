@@ -158,7 +158,12 @@ class OperationManager @Inject constructor(
                             if (src == null) error = "Server not found" else for (p in op.sources) {
                                 val f = File(p)
                                 running = running.copy(currentItem = f.name); _state.value = running
-                                src.uploadTree(f, destRemote.second) { }.fold({ count += it; if (op.move) f.deleteRecursively() }, { error = it.message })
+                                src.uploadTree(f, destRemote.second) { }.fold({ uploaded ->
+                                    count += uploaded
+                                    if (op.move && !f.deleteRecursively()) {
+                                        error = "Uploaded to the server, but could not remove the local source: ${f.name}"
+                                    }
+                                }, { error = it.message })
                                 if (error != null) break
                             }
                         }
