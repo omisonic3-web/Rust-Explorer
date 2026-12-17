@@ -191,31 +191,33 @@ pub struct DuplicateGroup {
     pub paths: Vec<String>,
 }
 
-fn collect_files(dir: &Path, token: &CancelToken) -> Vec<(PathBuf, u64)> {
-    if token.is_cancelled() {
-        return Vec::new();
-    }
-    let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
+fn collect_files(root: &Path, token: &CancelToken) -> Vec<(PathBuf, u64)> {
+    // Use one iterative traversal instead of recursively returning Vec<Vec<_>>.
+    // The old approach temporarily duplicated path/size vectors at every directory
+    // level, which could create a large peak-RAM spike on deeply nested storage.
     let mut files = Vec::new();
-    let mut subdirs = Vec::new();
-    for entry in rd.flatten() {
+    let mut pending = vec![root.to_path_buf()];
+
+    while let Some(dir) = pending.pop() {
         if token.is_cancelled() {
             break;
         }
-        let Ok(ft) = entry.file_type() else { continue };
-        if ft.is_dir() {
-            if entry.file_name() != TRASH_DIR {
-                subdirs.push(entry.path());
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        for entry in rd.flatten() {
+            if token.is_cancelled() {
+                break;
             }
-        } else if ft.is_file() {
-            if let Ok(md) = entry.metadata() {
-                files.push((entry.path(), md.len()));
+            let Ok(ft) = entry.file_type() else { continue };
+            if ft.is_dir() {
+                if entry.file_name() != TRASH_DIR {
+                    pending.push(entry.path());
+                }
+            } else if ft.is_file() {
+                if let Ok(md) = entry.metadata() {
+                    files.push((entry.path(), md.len()));
+                }
             }
         }
-    }
-    let nested: Vec<Vec<(PathBuf, u64)>> = subdirs.par_iter().map(|d| collect_files(d, token)).collect();
-    for n in nested {
-        files.extend(n);
     }
     files
 }
