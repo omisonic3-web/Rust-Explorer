@@ -1,7 +1,32 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M32,38 h15 l6,7 h23 a4,4 0 0 1 4,4 v25 a4,4 0 0 1 -4,4 h-44 a4,4 0 0 1 -4,-4 v-32 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#B9CCF0"
-        android:pathData="M28,50 h52 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-48 a4,4 0 0 1 -4,-4 z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Industrial gear silhouette -->
+    <path
+        android:fillColor="#D8D2CA"
+        android:pathData="M48,9 L60,9 63,18 70,21 79,16 87,24 82,33 85,40 95,43 95,55 85,58 82,65 87,74 79,82 70,77 63,80 60,90 48,90 45,80 38,77 29,82 21,74 26,65 23,58 13,55 13,43 23,40 26,33 21,24 29,16 38,21 45,18 Z" />
+    <path
+        android:fillColor="#202427"
+        android:pathData="M49,21 L59,21 62,29 70,32 77,28 80,31 76,39 79,47 87,50 87,48 87,50 79,53 76,61 80,69 77,72 69,68 62,71 59,79 49,79 46,71 38,68 31,72 28,69 32,61 29,53 21,50 29,47 32,39 28,31 31,28 39,32 46,29 Z" />
+    <path
+        android:fillColor="#FF8246"
+        android:pathData="M54,31 A19,19 0,1 0,54 69 A19,19 0,1 0,54 31 Z" />
+    <path
+        android:fillColor="#25292B"
+        android:pathData="M54,36 A14,14 0,1 0,54 64 A14,14 0,1 0,54 36 Z" />
+    <!-- Geometric R monogram -->
+    <path
+        android:fillColor="#F4F0E9"
+        android:pathData="M45,42 L57,42 C63,42 66,45 66,50 C66,54 64,57 60,58 L68,67 L59,67 L52,59 L52,67 L45,67 Z M52,48 L52,54 L57,54 C59,54 60,53 60,51 C60,49 59,48 57,48 Z" />
+    <!-- Small wrench head and handle -->
+    <path
+        android:fillColor="#FF8246"
+        android:pathData="M19,18 C25,12 33,12 38,16 L31,23 L35,27 L42,20 C44,27 41,34 35,37 L28,30 L23,35 L17,29 C14,25 15,21 19,18 Z" />
+    <path
+        android:fillColor="#A7A19A"
+        android:pathData="M29,31 L35,37 L27,47 L21,41 Z" />
+    <!-- Rivets -->
+    <path android:fillColor="#FFB184" android:pathData="M54,14 A2,2 0,1 0,54 18 A2,2 0,1 0,54 14 M54,81 A2,2 0,1 0,54 85 A2,2 0,1 0,54 81 M17,47 A2,2 0,1 0,17 51 A2,2 0,1 0,17 47 M91,47 A2,2 0,1 0,91 51 A2,2 0,1 0,91 47" />
 </vector>
