@@ -149,7 +149,7 @@ private fun BrowserTopBar(state: BrowserUiState, vm: BrowserViewModel, onNewFold
     var sortMenu by remember { mutableStateOf(false) }
     if (content != null && content.selection.isNotEmpty()) {
         TopAppBar(
-            title = { Text("${content.selection.size} selected") },
+            title = { Text("${content.selection.size} SELECTED", style = MaterialTheme.typography.titleMedium) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
             navigationIcon = { IconButton(vm::clearSelection) { Icon(Icons.Default.Close, "Clear selection") } },
             actions = { IconButton(vm::selectAll) { Icon(Icons.Default.SelectAll, "Select all") } },
@@ -159,11 +159,17 @@ private fun BrowserTopBar(state: BrowserUiState, vm: BrowserViewModel, onNewFold
     Column {
         TopAppBar(
             title = {
-                Column {
-                    Text(content?.title ?: "Files")
-                    if (content != null) Text("${content.items.size} items", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text((content?.title ?: "Files").uppercase(), style = MaterialTheme.typography.titleMedium)
+                    if (content != null) Text("${content.items.size} ITEMS  //  RUST EXPLORER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
             navigationIcon = { if (vm.canGoUp()) IconButton({ vm.onBack() }) { Icon(Icons.Default.ArrowBack, "Up") } },
             actions = {
                 if (content != null) {
@@ -191,12 +197,21 @@ private fun BrowserTopBar(state: BrowserUiState, vm: BrowserViewModel, onNewFold
             },
         )
         if (content != null && content.crumbs.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 content.crumbs.forEachIndexed { i, (label, crumbTarget) ->
-                    if (i > 0) Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(label, Modifier.clickable { vm.browse(crumbTarget) }.padding(horizontal = 4.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (i == content.crumbs.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (i > 0) Icon(Icons.Default.ChevronRight, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
+                    Text(
+                        label,
+                        Modifier.padding(horizontal = 3.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .background(if (i == content.crumbs.lastIndex) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { vm.browse(crumbTarget) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (i == content.crumbs.lastIndex) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
