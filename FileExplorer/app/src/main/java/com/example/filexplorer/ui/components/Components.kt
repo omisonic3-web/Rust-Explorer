@@ -2,8 +2,6 @@ package com.example.filexplorer.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.media.MediaMetadataRetriever
 import android.os.ParcelFileDescriptor
@@ -61,7 +59,6 @@ fun iconFor(c: FileCategory): ImageVector = when (c) {
 
 @Composable
 fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
     val remote = com.example.filexplorer.data.remote.RemotePaths.isRemote(item.path)
     val previewable = !item.isDirectory && !remote && (
