@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -63,7 +64,15 @@ fun SearchScreen(currentFolder: String?, onOpenFolder: (String) -> Unit, vm: Sea
 
     LaunchedEffect(currentFolder) { vm.currentFolder.value = currentFolder }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        OutlinedTextField(f.text, { t -> vm.update { it.copy(text = t) } }, Modifier.fillMaxWidth().padding(16.dp), singleLine = true,
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp)) {
+            Text("SEARCH FILE SYSTEM", style = MaterialTheme.typography.titleLarge)
+            Text("FIND FILES  //  FILTER BY TYPE, SIZE AND DATE", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary)
+        }
+        OutlinedTextField(f.text, { t -> vm.update { it.copy(text = t) } },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), singleLine = true,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             label = { Text("Search files") },
             trailingIcon = { if (f.text.isNotEmpty()) IconButton({ vm.update { it.copy(text = "") } }) { Icon(Icons.Default.Close, "Clear") } }, keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { vm.commit() }),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search))
