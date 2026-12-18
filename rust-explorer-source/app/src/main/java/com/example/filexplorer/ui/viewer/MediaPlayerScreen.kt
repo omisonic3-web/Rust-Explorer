@@ -236,7 +236,7 @@ private fun VideoPlayerContent(
                 controlsVisible = !controlsVisible
             },
     ) {
-        val compactLandscape = maxWidth > maxHeight && maxHeight < 500.dp
+        val compactLandscape = maxWidth > maxHeight
         val topControlSize = if (compactLandscape) 40.dp else 48.dp
         val skipControlSize = if (compactLandscape) 38.dp else 46.dp
         val seekControlSize = if (compactLandscape) 42.dp else 54.dp
@@ -509,6 +509,127 @@ private fun AudioPlayerContent(
             ),
         )
 
+        if (compactLandscape) {
+            Row(
+                Modifier.fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(
+                    Modifier.weight(0.42f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                        }
+                        Text(
+                            File(path).parentFile?.name ?: "Albums",
+                            Modifier.weight(1f),
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        IconButton(onClick = onShare) {
+                            Icon(Icons.Default.Share, "Share", tint = Color.White)
+                        }
+                    }
+                    val landscapeArtworkSize = minOf(maxHeight * 0.48f, maxWidth * 0.19f).coerceIn(72.dp, 176.dp)
+                    Surface(
+                        modifier = Modifier.size(landscapeArtworkSize),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.White.copy(alpha = 0.12f),
+                        shadowElevation = 12.dp,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (artwork != null) {
+                                Image(bitmap = artwork, contentDescription = "Album artwork", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            } else {
+                                Icon(Icons.Default.MusicNote, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(56.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(trackTitle, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    Text(trackFormat, color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium)
+                }
+                Surface(
+                    modifier = Modifier.weight(0.58f).fillMaxHeight(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = cs.surface.copy(alpha = 0.96f),
+                    shadowElevation = 16.dp,
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(trackTitle, style = MaterialTheme.typography.titleMedium, color = cs.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Now playing · $trackFormat", style = MaterialTheme.typography.labelMedium, color = cs.primary, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(4.dp))
+                        Slider(
+                            value = if (dragging) dragPosition else position.toFloat(),
+                            onValueChange = { dragging = true; dragPosition = it },
+                            onValueChangeFinished = {
+                                player.seekTo(dragPosition.toLong())
+                                position = dragPosition.toLong()
+                                dragging = false
+                            },
+                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                            enabled = duration > 0L,
+                            colors = SliderDefaults.colors(thumbColor = Color(0xFFE95D87), activeTrackColor = Color(0xFFE95D87)),
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                            Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                repeatOne = !repeatOne
+                                player.repeatMode = if (repeatOne) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                            }) {
+                                Icon(if (repeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat, "Repeat", tint = if (repeatOne) Color(0xFFE95D87) else cs.onSurfaceVariant)
+                            }
+                            IconButton(onClick = onPrevious, enabled = canPrevious) {
+                                Icon(Icons.Default.SkipPrevious, "Previous", modifier = Modifier.size(26.dp))
+                            }
+                            FilledIconButton(
+                                onClick = { if (player.isPlaying) player.pause() else player.play() },
+                                modifier = Modifier.size(52.dp),
+                                shape = CircleShape,
+                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFE95D87)),
+                            ) {
+                                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", modifier = Modifier.size(28.dp), tint = Color.White)
+                            }
+                            IconButton(onClick = onNext, enabled = canNext) {
+                                Icon(Icons.Default.SkipNext, "Next", modifier = Modifier.size(26.dp))
+                            }
+                            Box {
+                                IconButton(onClick = { speedMenu = true }) {
+                                    Text("${"%.2f".format(speed).trimEnd('0').trimEnd('.')}×", color = cs.onSurfaceVariant, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                }
+                                DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+                                    listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
+                                        DropdownMenuItem(text = { Text("${rate}×") }, onClick = {
+                                            speed = rate
+                                            player.playbackParameters = PlaybackParameters(rate)
+                                            speedMenu = false
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         val artworkSize = if (compactLandscape) minOf(maxWidth * 0.22f, maxHeight * 0.19f).coerceIn(64.dp, 140.dp) else minOf(maxWidth * 0.58f, maxHeight * 0.25f).coerceIn(76.dp, 250.dp)
         Column(
             Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = if (compactLandscape) 12.dp else 24.dp).statusBarsPadding(),
@@ -630,6 +751,7 @@ private fun AudioPlayerContent(
                 }
                 Spacer(Modifier.height(8.dp))
             }
+        }
         }
     }
 }
