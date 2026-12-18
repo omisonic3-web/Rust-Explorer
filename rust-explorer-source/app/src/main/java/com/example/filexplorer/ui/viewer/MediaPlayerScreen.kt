@@ -362,7 +362,7 @@ private fun VideoPlayerContent(
                                 tint = Color.White,
                             )
                         }
-                        IconButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }, modifier = Modifier.size(54.dp)) {
+                        IconButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }, modifier = Modifier.size(seekControlSize)) {
                             Icon(Icons.Default.Forward10, "+10s", tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(skipControlSize)) {
