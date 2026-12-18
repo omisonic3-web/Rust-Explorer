@@ -1,0 +1,79 @@
+name: Android Studio source validation
+
+on:
+  push:
+    paths:
+      - "rust-explorer-source/**"
+      - ".github/workflows/android-studio-source.yml"
+  pull_request:
+    paths:
+      - "rust-explorer-source/**"
+      - ".github/workflows/android-studio-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-studio-source-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: JVM tests and Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-explorer-source
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify packaged Rust libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            test -s "app/src/main/jniLibs/$abi/libfileexplorer_core.so"
+            echo "Found Rust library for $abi"
+          done
+
+      - name: Run JVM unit tests
+        run: bash ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Assemble debug APK
+        run: bash ./gradlew --no-daemon assembleDebug
+
+      - name: Verify Rust libraries in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l "$APK" | grep -q "lib/$abi/libfileexplorer_core.so"
+            echo "APK contains $abi Rust library"
+          done
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-explorer-android-studio-debug
+          path: rust-explorer-source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

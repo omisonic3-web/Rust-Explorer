@@ -1,0 +1,29 @@
+[package]
+name = "fileexplorer_core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "fileexplorer_core"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+
+[dependencies]
+uniffi = { version = "0.28", features = ["cli"] }
+rayon = "1.10"
+blake3 = "1.5"
+thiserror = "1"
+
+[dev-dependencies]
+tempfile = "=3.10.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+# panic stays "unwind": UniFFI catches panics and turns them into exceptions instead of killing the app
