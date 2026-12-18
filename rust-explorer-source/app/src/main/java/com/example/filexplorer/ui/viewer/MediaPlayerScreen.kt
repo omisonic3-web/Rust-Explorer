@@ -444,6 +444,8 @@ private fun AudioPlayerContent(
     onShare: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    ImmersiveViewerMode()
+
     var position by remember(player) { mutableLongStateOf(0L) }
     var duration by remember(player) { mutableLongStateOf(0L) }
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
