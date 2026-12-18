@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -448,18 +449,24 @@ private fun AudioPlayerContent(
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
     var dragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(0f) }
-    var repeatOne by remember { mutableStateOf(player.repeatMode == Player.REPEAT_MODE_ONE) }
+    var repeatOne by remember(player) { mutableStateOf(player.repeatMode == Player.REPEAT_MODE_ONE) }
+    var shuffle by remember(player) { mutableStateOf(player.shuffleModeEnabled) }
     var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
     var speedMenu by remember { mutableStateOf(false) }
-
     val artwork = remember(artworkBytes) {
         artworkBytes?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
     }
+    val cs = MaterialTheme.colorScheme
+    val trackTitle = File(path).nameWithoutExtension
+    val trackFormat = File(path).extension.uppercase().ifBlank { "AUDIO" }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlaybackStateChanged(playbackState: Int) { duration = player.duration.coerceAtLeast(0L) }
+            override fun onRepeatModeChanged(repeatMode: Int) { repeatOne = repeatMode == Player.REPEAT_MODE_ONE }
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { shuffle = shuffleModeEnabled }
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) { speed = playbackParameters.speed }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -473,72 +480,90 @@ private fun AudioPlayerContent(
         }
     }
 
-    val cs = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF171719))) {
+        if (artwork != null) {
+            Image(
+                bitmap = artwork,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().blur(34.dp),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF55545A), Color(0xFF171719)))))
+        }
+        Box(
+            Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(cs.primary.copy(alpha = 0.16f), cs.background, cs.surface),
+                    0f to Color.Black.copy(alpha = 0.48f),
+                    0.48f to Color.Black.copy(alpha = 0.78f),
+                    1f to Color.Black.copy(alpha = 0.92f),
                 ),
             ),
-    ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("NOW PLAYING", style = MaterialTheme.typography.labelSmall, color = cs.primary, fontWeight = FontWeight.Bold)
-                    Text(File(path).parentFile?.name ?: "", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1)
-                }
-                IconButton(onClick = onShare) { Icon(Icons.Default.Share, "Share") }
-            }
+        )
 
+        val artworkSize = (maxWidth * 0.58f).coerceIn(160.dp, 250.dp)
+        Column(
+            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 24.dp).statusBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                Text(
+                    File(path).parentFile?.name ?: "Albums",
+                    Modifier.weight(1f),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(onClick = onShare) { Icon(Icons.Default.Share, "Share", tint = Color.White) }
+            }
+            Spacer(Modifier.height(12.dp))
             Surface(
-                modifier = Modifier.size(240.dp),
-                shape = RoundedCornerShape(32.dp),
-                color = cs.surfaceContainerHigh,
-                shadowElevation = 12.dp,
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.size(artworkSize),
+                shape = RoundedCornerShape(28.dp),
+                color = Color.White.copy(alpha = 0.12f),
+                shadowElevation = 18.dp,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (artwork != null) {
-                        Image(
-                            bitmap = artwork,
-                            contentDescription = "Album art",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                        )
+                        Image(bitmap = artwork, contentDescription = "Album artwork", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(84.dp), tint = cs.primary)
+                        Icon(Icons.Default.MusicNote, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(76.dp))
                     }
                 }
             }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    File(path).nameWithoutExtension,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    File(path).extension.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = cs.onSurfaceVariant,
-                )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(trackTitle, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(trackFormat, color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium)
+                }
+                IconButton(onClick = {
+                    shuffle = !shuffle
+                    player.shuffleModeEnabled = shuffle
+                }) {
+                    Icon(Icons.Default.Shuffle, "Shuffle", tint = if (shuffle) Color(0xFFFF6B91) else Color.White.copy(alpha = 0.78f))
+                }
             }
+        }
 
-            Column(Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
+            shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+            color = cs.surface,
+            shadowElevation = 20.dp,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(cs.onSurface.copy(alpha = 0.35f)))
+                Spacer(Modifier.height(22.dp))
+                Text(trackTitle, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Now playing · $trackFormat", style = MaterialTheme.typography.bodyMedium, color = cs.primary, textAlign = TextAlign.Center, maxLines = 1)
+                Spacer(Modifier.height(20.dp))
                 Slider(
                     value = if (dragging) dragPosition else position.toFloat(),
                     onValueChange = { dragging = true; dragPosition = it },
@@ -549,66 +574,54 @@ private fun AudioPlayerContent(
                     },
                     valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
                     enabled = duration > 0L,
+                    colors = SliderDefaults.colors(thumbColor = Color(0xFFE95D87), activeTrackColor = Color(0xFFE95D87)),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                     Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
-            }
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = {
-                    repeatOne = !repeatOne
-                    player.repeatMode = if (repeatOne) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-                }) {
-                    Icon(
-                        if (repeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                        "Repeat",
-                        tint = if (repeatOne) cs.primary else cs.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onPrevious, enabled = canPrevious, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.SkipPrevious, "Previous", modifier = Modifier.size(30.dp))
-                }
-                FilledIconButton(
-                    onClick = { if (player.isPlaying) player.pause() else player.play() },
-                    modifier = Modifier.size(72.dp),
-                ) {
-                    Icon(
-                        if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        if (playing) "Pause" else "Play",
-                        modifier = Modifier.size(38.dp),
-                    )
-                }
-                IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.SkipNext, "Next", modifier = Modifier.size(30.dp))
-                }
-                Box {
-                    TextButton(onClick = { speedMenu = true }) {
-                        Text("${"%.2f".format(speed).trimEnd('0').trimEnd('.')}×", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        repeatOne = !repeatOne
+                        player.repeatMode = if (repeatOne) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                    }) {
+                        Icon(if (repeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat, "Repeat", tint = if (repeatOne) Color(0xFFE95D87) else cs.onSurfaceVariant)
                     }
-                    DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
-                        listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
-                            DropdownMenuItem(
-                                text = { Text("${rate}×") },
-                                onClick = {
+                    IconButton(onClick = onPrevious, enabled = canPrevious, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.SkipPrevious, "Previous", modifier = Modifier.size(30.dp))
+                    }
+                    FilledIconButton(
+                        onClick = { if (player.isPlaying) player.pause() else player.play() },
+                        modifier = Modifier.size(68.dp),
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFE95D87)),
+                    ) {
+                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", modifier = Modifier.size(36.dp), tint = Color.White)
+                    }
+                    IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.SkipNext, "Next", modifier = Modifier.size(30.dp))
+                    }
+                    Box {
+                        IconButton(onClick = { speedMenu = true }) {
+                            Text("${"%.2f".format(speed).trimEnd('0').trimEnd('.')}×", color = cs.onSurfaceVariant, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                        }
+                        DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+                            listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
+                                DropdownMenuItem(text = { Text("${rate}×") }, onClick = {
                                     speed = rate
                                     player.playbackParameters = PlaybackParameters(rate)
                                     speedMenu = false
-                                },
-                            )
+                                })
+                            }
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
 }
-
 private suspend fun readEmbeddedArtwork(path: String): ByteArray? = runCatching {
     withContext(Dispatchers.IO) {
         MediaMetadataRetriever().use { retriever ->
