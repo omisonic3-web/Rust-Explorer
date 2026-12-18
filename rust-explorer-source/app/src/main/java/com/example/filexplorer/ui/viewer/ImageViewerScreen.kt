@@ -80,6 +80,9 @@ fun ImageViewerScreen(path: String, onBack: () -> Unit) {
 
     // Sync thumbnail strip with active page
     LaunchedEffect(pager.currentPage) {
+        // A newly selected image always starts in its neutral viewing state.
+        zoomed = false
+        zoomRequest = 1f
         stripState.animateScrollToItem((pager.currentPage - 2).coerceAtLeast(0))
     }
 
@@ -240,6 +243,8 @@ private fun ZoomableImage(
             if (scale <= 1.01f) offset = Offset.Zero
         }
     }
+    // Rotation changes the image coordinate space; discard the previous pan offset.
+    LaunchedEffect(rotationDeg) { offset = Offset.Zero }
     LaunchedEffect(scale) { onZoomChanged(scale > 1.01f, scale) }
 
     BoxWithConstraints(
