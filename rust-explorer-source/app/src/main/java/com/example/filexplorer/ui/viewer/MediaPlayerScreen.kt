@@ -501,7 +501,7 @@ private fun AudioPlayerContent(
             ),
         )
 
-        val artworkSize = (maxWidth * 0.58f).coerceIn(160.dp, 250.dp)
+        val artworkSize = minOf(maxWidth * 0.58f, maxHeight * 0.25f).coerceIn(76.dp, 250.dp)
         Column(
             Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 24.dp).statusBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -550,7 +550,7 @@ private fun AudioPlayerContent(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).heightIn(max = maxHeight * 0.48f),
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).heightIn(max = maxHeight * if (maxWidth > maxHeight) 0.40f else 0.48f),
             shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
             color = cs.surface,
             shadowElevation = 20.dp,
