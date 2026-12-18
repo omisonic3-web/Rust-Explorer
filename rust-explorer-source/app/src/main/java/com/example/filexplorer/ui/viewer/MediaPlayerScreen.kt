@@ -550,20 +550,23 @@ private fun AudioPlayerContent(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).heightIn(max = maxHeight * 0.48f),
             shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
             color = cs.surface,
             shadowElevation = 20.dp,
         ) {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(cs.onSurface.copy(alpha = 0.35f)))
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(trackTitle, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Now playing · $trackFormat", style = MaterialTheme.typography.bodyMedium, color = cs.primary, textAlign = TextAlign.Center, maxLines = 1)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(10.dp))
                 Slider(
                     value = if (dragging) dragPosition else position.toFloat(),
                     onValueChange = { dragging = true; dragPosition = it },
@@ -580,8 +583,8 @@ private fun AudioPlayerContent(
                     Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                     Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(18.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = {
                         repeatOne = !repeatOne
                         player.repeatMode = if (repeatOne) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
@@ -593,11 +596,11 @@ private fun AudioPlayerContent(
                     }
                     FilledIconButton(
                         onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(68.dp),
+                        modifier = Modifier.size(60.dp),
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFE95D87)),
                     ) {
-                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", modifier = Modifier.size(36.dp), tint = Color.White)
+                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", modifier = Modifier.size(32.dp), tint = Color.White)
                     }
                     IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Default.SkipNext, "Next", modifier = Modifier.size(30.dp))
