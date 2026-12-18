@@ -59,7 +59,7 @@ fun iconFor(c: FileCategory): ImageVector = when (c) {
 }
 
 @Composable
-fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier.size(size)) {
     val shape = RoundedCornerShape(12.dp)
     val remote = com.example.filexplorer.data.remote.RemotePaths.isRemote(item.path)
     val previewable = !item.isDirectory && !remote && (
@@ -73,7 +73,7 @@ fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modif
     }
     val previewBitmap = thumbnail
     Box(
-        modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
+        modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         if (previewBitmap != null) {
