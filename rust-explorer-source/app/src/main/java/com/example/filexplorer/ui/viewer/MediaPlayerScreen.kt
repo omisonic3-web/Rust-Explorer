@@ -510,6 +510,7 @@ private fun AudioPlayerContent(
         )
 
         if (compactLandscape) {
+            val landscapeArtworkSize = minOf(maxHeight * 0.48f, maxWidth * 0.19f).coerceIn(72.dp, 176.dp)
             Row(
                 Modifier.fillMaxSize()
                     .statusBarsPadding()
@@ -539,7 +540,6 @@ private fun AudioPlayerContent(
                             Icon(Icons.Default.Share, "Share", tint = Color.White)
                         }
                     }
-                    val landscapeArtworkSize = minOf(maxHeight * 0.48f, maxWidth * 0.19f).coerceIn(72.dp, 176.dp)
                     Surface(
                         modifier = Modifier.size(landscapeArtworkSize),
                         shape = RoundedCornerShape(22.dp),
