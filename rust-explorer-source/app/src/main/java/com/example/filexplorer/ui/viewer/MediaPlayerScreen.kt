@@ -561,7 +561,7 @@ private fun AudioPlayerContent(
                 Modifier.fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 54.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(cs.onSurface.copy(alpha = 0.35f)))
