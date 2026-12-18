@@ -365,7 +365,7 @@ private fun VideoPlayerContent(
                         IconButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration)) }, modifier = Modifier.size(54.dp)) {
                             Icon(Icons.Default.Forward10, "+10s", tint = Color.White, modifier = Modifier.size(28.dp))
                         }
-                        IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(46.dp)) {
+                        IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(skipControlSize)) {
                             Icon(Icons.Default.SkipNext, "Next", tint = if (canNext) Color.White else Color.Gray)
                         }
                     }
@@ -526,7 +526,7 @@ private fun AudioPlayerContent(
                 )
                 IconButton(onClick = onShare) { Icon(Icons.Default.Share, "Share", tint = Color.White) }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (compactLandscape) 3.dp else 12.dp))
             Surface(
                 modifier = Modifier.size(artworkSize),
                 shape = RoundedCornerShape(28.dp),
