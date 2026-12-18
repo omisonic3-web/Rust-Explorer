@@ -81,19 +81,8 @@ fun ImageViewerScreen(path: String, onBack: () -> Unit) {
         stripState.animateScrollToItem((pager.currentPage - 2).coerceAtLeast(0))
     }
 
-    // Immersive full-screen system bars toggle
-    DisposableEffect(showChrome) {
-        val window = (context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        if (controller != null) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (showChrome) controller.show(WindowInsetsCompat.Type.systemBars())
-            else controller.hide(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
+    // Viewer chrome is independent from Android system bars; swipe reveals bars temporarily.
+    ImmersiveViewerMode()
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(pager, userScrollEnabled = !zoomed, key = { images[it] }) { page ->
