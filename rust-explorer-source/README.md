@@ -6,21 +6,27 @@
 
 ## Android CI
 
-The `audit-fixes` branch includes a GitHub Actions workflow at `.github/workflows/android.yml`.
-It installs JDK 17, Android SDK 35, NDK 27.2, Rust stable (including Android targets), and Gradle 8.9.
-CI runs Rust unit tests, builds `libfileexplorer_core.so` for `arm64-v8a`, `armeabi-v7a`, and `x86_64`, runs JVM tests, assembles the APK, and verifies that all three native libraries are packaged.
-No Gradle wrapper is currently checked in, so CI invokes Gradle 8.9 directly.
+The Android Studio export includes the Gradle Wrapper (`gradlew` / `gradlew.bat`) and prebuilt Rust native libraries for `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
 
-To build locally, install Rust 1.85+, the Android NDK, the three Rust Android targets, and `cargo-ndk`, then run:
+For a normal Android Studio build, open this `rust-explorer-source` directory and run the Gradle tasks:
 
 ```bash
-cd FileExplorer/core
+./gradlew --no-daemon testDebugUnitTest
+./gradlew --no-daemon assembleDebug
+```
+
+The prebuilt `.so` files are packaged automatically. Rebuilding the Rust engine from source is optional and requires Rust 1.85+, the Android NDK, the three Rust Android targets, and `cargo-ndk`:
+
+```bash
+cd core
 cargo test --release
 ./build-android.sh
 cd ..
-gradle --no-daemon testDebugUnitTest
-gradle --no-daemon assembleDebug
+./gradlew --no-daemon testDebugUnitTest
+./gradlew --no-daemon assembleDebug
 ```
+
+The repository also contains a dedicated Android Studio source validation workflow at `.github/workflows/android-studio-source.yml`; it runs JVM tests, assembles the APK, and checks that all three native libraries are included.
 
 The Android workflow publishes the `rust-explorer-debug-native` artifact. The APK includes the Rust engine for the three listed ABIs; on devices with one of those ABIs, Settings → Performance can load it and run the Kotlin/Rust comparison.
 
@@ -49,7 +55,7 @@ ui/       theme/ nav/ (adaptive NavigationSuiteScaffold, PermissionGate)   dashb
 - **SMB** (smbj, SMB2/3): host or `host:port`, share name, optional domain; empty username = guest. Move inside a share is an instant rename; **copy inside a share streams through the phone** (SMB has no portable server-side copy). SMB1-only (very old) servers are not supported. SMB uses TCP 445, so the phone must be on the same network / VPN as the server. Passwords are encrypted exactly like WebDAV ones.
 
 ## Not verified / known gaps (be aware before shipping)
-- **I could not compile this here** (no Android SDK in my sandbox). Expect a few compile-level fixes (imports, Compose API drift). The unit tests (`BatchRenamePlannerTest`, `FileTransferEngineTest`, `ArchiveRepositoryTest`) are plain JVM tests that should run once it builds.
+- Device-specific behaviour (storage permissions, media decoding, remote servers, and the six appearance modes) still requires verification on physical Android devices and different screen sizes. A successful CI build is not a substitute for that device check.
 - Storage "Apps & system" is derived (used − readable files), not read from `StorageStatsManager`.
 - Per-category breakdown walks the whole volume on a background thread; very large storage can take a while (shown as "Analyzing…").
 - SMB code was written against the smbj API without being compiled here; expect a small API fix or two. WebDAV/SMB code is untested against real servers here (MockWebServer tests in `WebDavClientTest` cover the protocol handling). Try Nextcloud/ownCloud first; quirky NAS firmwares may need tweaks.
