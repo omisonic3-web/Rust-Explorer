@@ -163,6 +163,8 @@ fun ImageViewerScreen(path: String, onBack: () -> Unit) {
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 180.dp)
+                    .verticalScroll(rememberScrollState())
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp, top = 20.dp),
