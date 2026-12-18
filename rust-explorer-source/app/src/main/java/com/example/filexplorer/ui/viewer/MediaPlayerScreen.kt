@@ -146,7 +146,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                 ) {
                     Text("Playback failed", style = MaterialTheme.typography.titleLarge)
                     Text(connectionError.orEmpty(), color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.height(if (compactLandscape) 3.dp else 12.dp))
+                    Spacer(Modifier.height(12.dp))
                     Button(onClick = onDismiss) { Text("Close") }
                 }
                 player == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
