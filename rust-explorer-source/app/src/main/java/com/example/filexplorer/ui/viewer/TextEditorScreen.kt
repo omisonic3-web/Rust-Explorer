@@ -73,6 +73,7 @@ class TextEditorViewModel @Inject constructor() : ViewModel() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TextEditorScreen(path: String, onBack: () -> Unit, vm: TextEditorViewModel = hiltViewModel()) {
+    ImmersiveViewerMode()
     LaunchedEffect(path) { vm.load(path) }
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
