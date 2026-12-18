@@ -146,7 +146,7 @@ fun MediaPlayerScreen(path: String, onDismiss: () -> Unit) {
                 ) {
                     Text("Playback failed", style = MaterialTheme.typography.titleLarge)
                     Text(connectionError.orEmpty(), color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (compactLandscape) 3.dp else 12.dp))
                     Button(onClick = onDismiss) { Text("Close") }
                 }
                 player == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -228,7 +228,7 @@ private fun VideoPlayerContent(
     }
 
     val tapInteraction = remember { MutableInteractionSource() }
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
@@ -236,6 +236,11 @@ private fun VideoPlayerContent(
                 controlsVisible = !controlsVisible
             },
     ) {
+        val compactLandscape = maxWidth > maxHeight && maxHeight < 500.dp
+        val topControlSize = if (compactLandscape) 40.dp else 48.dp
+        val skipControlSize = if (compactLandscape) 38.dp else 46.dp
+        val seekControlSize = if (compactLandscape) 42.dp else 54.dp
+        val playControlSize = if (compactLandscape) 50.dp else 68.dp
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -286,10 +291,10 @@ private fun VideoPlayerContent(
                         .align(Alignment.TopCenter)
                         .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)))
                         .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = if (compactLandscape) 6.dp else 8.dp, vertical = if (compactLandscape) 2.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(topControlSize)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
                     }
                     Text(
@@ -307,8 +312,8 @@ private fun VideoPlayerContent(
                             AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                             else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                         }
-                    }) {
-                        Icon(Icons.Default.AspectRatio, "Aspect ratio", tint = Color.White)
+                    }, modifier = Modifier.size(topControlSize)) {
+                        Icon(Icons.Default.AspectRatio, "Aspect ratio", tint = Color.White, modifier = Modifier.size(if (compactLandscape) 20.dp else 24.dp))
                     }
                     IconButton(onClick = {
                         landscape = !landscape
@@ -317,14 +322,14 @@ private fun VideoPlayerContent(
                         } else {
                             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                         }
-                    }) {
-                        Icon(Icons.Default.ScreenRotation, "Rotate", tint = Color.White)
+                    }, modifier = Modifier.size(topControlSize)) {
+                        Icon(Icons.Default.ScreenRotation, "Rotate", tint = Color.White, modifier = Modifier.size(if (compactLandscape) 20.dp else 24.dp))
                     }
-                    IconButton(onClick = { locked = true }) {
-                        Icon(Icons.Default.Lock, "Lock controls", tint = Color.White)
+                    IconButton(onClick = { locked = true }, modifier = Modifier.size(topControlSize)) {
+                        Icon(Icons.Default.Lock, "Lock controls", tint = Color.White, modifier = Modifier.size(if (compactLandscape) 20.dp else 24.dp))
                     }
-                    IconButton(onClick = onShare) {
-                        Icon(Icons.Default.Share, "Share", tint = Color.White)
+                    IconButton(onClick = onShare, modifier = Modifier.size(topControlSize)) {
+                        Icon(Icons.Default.Share, "Share", tint = Color.White, modifier = Modifier.size(if (compactLandscape) 20.dp else 24.dp))
                     }
                 }
 
@@ -336,24 +341,24 @@ private fun VideoPlayerContent(
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        Modifier.padding(horizontal = if (compactLandscape) 4.dp else 10.dp, vertical = if (compactLandscape) 2.dp else 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onPrevious, enabled = canPrevious, modifier = Modifier.size(46.dp)) {
+                        IconButton(onClick = onPrevious, enabled = canPrevious, modifier = Modifier.size(skipControlSize)) {
                             Icon(Icons.Default.SkipPrevious, "Previous", tint = if (canPrevious) Color.White else Color.Gray)
                         }
-                        IconButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.size(54.dp)) {
+                        IconButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }, modifier = Modifier.size(seekControlSize)) {
                             Icon(Icons.Default.Replay10, "-10s", tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         FilledIconButton(
                             onClick = { if (player.isPlaying) player.pause() else player.play() },
-                            modifier = Modifier.size(68.dp),
+                            modifier = Modifier.size(playControlSize),
                             colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
                         ) {
                             Icon(
                                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 if (playing) "Pause" else "Play",
-                                modifier = Modifier.size(38.dp),
+                                modifier = Modifier.size(if (compactLandscape) 28.dp else 38.dp),
                                 tint = Color.White,
                             )
                         }
@@ -373,7 +378,7 @@ private fun VideoPlayerContent(
                         .align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f))))
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = if (compactLandscape) 10.dp else 16.dp, vertical = if (compactLandscape) 2.dp else 10.dp),
                 ) {
                     Slider(
                         value = if (dragging) dragPosition else position.toFloat(),
@@ -400,7 +405,7 @@ private fun VideoPlayerContent(
                             IconButton(onClick = {
                                 muted = !muted
                                 player.volume = if (muted) 0f else 1f
-                            }) {
+                            }, modifier = Modifier.size(if (compactLandscape) 40.dp else 48.dp)) {
                                 Icon(
                                     if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                     "Mute",
@@ -483,6 +488,7 @@ private fun AudioPlayerContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF171719))) {
+        val compactLandscape = maxWidth > maxHeight && maxHeight < 500.dp
         if (artwork != null) {
             Image(
                 bitmap = artwork,
@@ -503,9 +509,9 @@ private fun AudioPlayerContent(
             ),
         )
 
-        val artworkSize = minOf(maxWidth * 0.58f, maxHeight * 0.25f).coerceIn(76.dp, 250.dp)
+        val artworkSize = if (compactLandscape) minOf(maxWidth * 0.22f, maxHeight * 0.19f).coerceIn(64.dp, 140.dp) else minOf(maxWidth * 0.58f, maxHeight * 0.25f).coerceIn(76.dp, 250.dp)
         Column(
-            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 24.dp).statusBarsPadding(),
+            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = if (compactLandscape) 12.dp else 24.dp).statusBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -536,7 +542,7 @@ private fun AudioPlayerContent(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (compactLandscape) 4.dp else 16.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(trackTitle, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -552,8 +558,8 @@ private fun AudioPlayerContent(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).heightIn(max = maxHeight * if (maxWidth > maxHeight) 0.40f else 0.48f),
-            shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).heightIn(max = maxHeight * if (compactLandscape) 0.53f else 0.48f),
+            shape = RoundedCornerShape(topStart = if (compactLandscape) 20.dp else 30.dp, topEnd = if (compactLandscape) 20.dp else 30.dp),
             color = cs.surface,
             shadowElevation = 20.dp,
         ) {
@@ -561,14 +567,14 @@ private fun AudioPlayerContent(
                 Modifier.fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 54.dp),
+                    .padding(start = if (compactLandscape) 12.dp else 20.dp, end = if (compactLandscape) 12.dp else 20.dp, top = if (compactLandscape) 5.dp else 10.dp, bottom = if (compactLandscape) 6.dp else 54.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(cs.onSurface.copy(alpha = 0.35f)))
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (compactLandscape) 4.dp else 12.dp))
                 Text(trackTitle, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Now playing · $trackFormat", style = MaterialTheme.typography.bodyMedium, color = cs.primary, textAlign = TextAlign.Center, maxLines = 1)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(if (compactLandscape) 2.dp else 10.dp))
                 Slider(
                     value = if (dragging) dragPosition else position.toFloat(),
                     onValueChange = { dragging = true; dragPosition = it },
@@ -585,7 +591,7 @@ private fun AudioPlayerContent(
                     Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                     Text("-${formatTime((duration - position).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(if (compactLandscape) 2.dp else 8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = {
                         repeatOne = !repeatOne
@@ -593,18 +599,18 @@ private fun AudioPlayerContent(
                     }) {
                         Icon(if (repeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat, "Repeat", tint = if (repeatOne) Color(0xFFE95D87) else cs.onSurfaceVariant)
                     }
-                    IconButton(onClick = onPrevious, enabled = canPrevious, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = onPrevious, enabled = canPrevious, modifier = Modifier.size(if (compactLandscape) 42.dp else 48.dp)) {
                         Icon(Icons.Default.SkipPrevious, "Previous", modifier = Modifier.size(30.dp))
                     }
                     FilledIconButton(
                         onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(60.dp),
+                        modifier = Modifier.size(if (compactLandscape) 50.dp else 60.dp),
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFE95D87)),
                     ) {
-                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", modifier = Modifier.size(32.dp), tint = Color.White)
+                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", modifier = Modifier.size(if (compactLandscape) 26.dp else 32.dp), tint = Color.White)
                     }
-                    IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(if (compactLandscape) 42.dp else 48.dp)) {
                         Icon(Icons.Default.SkipNext, "Next", modifier = Modifier.size(30.dp))
                     }
                     Box {
