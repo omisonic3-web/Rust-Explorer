@@ -14,9 +14,9 @@ val LocalDensityMode = compositionLocalOf { DensityMode.COMFORTABLE }
 
 // Rust Explorer brand palette: graphite surfaces, warm metal and signal-orange accents.
 private val ExplorerLight = lightColorScheme(
-    primary = Color(0xFFB94F1D),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDCCB),
+    primary = Color(0xFFF26430),
+    onPrimary = Color(0xFF2B130A),
+    primaryContainer = Color(0xFFFFE1D4),
     onPrimaryContainer = Color(0xFF3E1605),
     secondary = Color(0xFF67564D),
     onSecondary = Color(0xFFFFFFFF),
@@ -24,7 +24,7 @@ private val ExplorerLight = lightColorScheme(
     onSecondaryContainer = Color(0xFF241912),
     tertiary = Color(0xFF386C75),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF4F2EE),
+    background = Color(0xFFF6F4F2),
     onBackground = Color(0xFF1C1B19),
     surface = Color(0xFFFFFEFA),
     onSurface = Color(0xFF1C1B19),
@@ -32,9 +32,9 @@ private val ExplorerLight = lightColorScheme(
     onSurfaceVariant = Color(0xFF514A44),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFAF8F4),
-    surfaceContainer = Color(0xFFF1EEE8),
-    surfaceContainerHigh = Color(0xFFEAE6DF),
-    surfaceContainerHighest = Color(0xFFE2DED7),
+    surfaceContainer = Color(0xFFF1EEEB),
+    surfaceContainerHigh = Color(0xFFECE8E4),
+    surfaceContainerHighest = Color(0xFFE5E0DC),
     outline = Color(0xFF82766D),
     outlineVariant = Color(0xFFD4CCC3),
 )

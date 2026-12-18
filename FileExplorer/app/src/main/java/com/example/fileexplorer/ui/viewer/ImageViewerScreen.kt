@@ -3,13 +3,15 @@ package com.example.filexplorer.ui.viewer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,15 +21,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import com.example.filexplorer.domain.model.FileCategory
 import com.example.filexplorer.util.formatBytes
 import com.example.filexplorer.util.formatDate
+import com.example.filexplorer.util.share
 import java.io.File
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ImageViewerScreen(path: String, onBack: () -> Unit) {
+    val context = LocalContext.current
     val images = remember(path) {
         File(path).parentFile?.listFiles()?.filter { it.isFile && FileCategory.fromExtension(it.extension) == FileCategory.IMAGES }
             ?.sortedBy { it.name.lowercase() }?.map { it.absolutePath } ?: listOf(path)
@@ -44,7 +49,10 @@ fun ImageViewerScreen(path: String, onBack: () -> Unit) {
         TopAppBar(
             title = { Text(File(current).name, maxLines = 1) },
             navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
-            actions = { IconButton({ showInfo = !showInfo }) { Icon(Icons.Default.Info, "Info") } },
+            actions = {
+                IconButton({ share(context, listOf(current)) }) { Icon(Icons.Default.Share, "Partajează imaginea") }
+                IconButton({ showInfo = !showInfo }) { Icon(Icons.Default.Info, "Info") }
+            },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black.copy(alpha = 0.5f), titleContentColor = Color.White,
                 navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
         )
@@ -73,9 +81,35 @@ private fun ZoomableImage(path: String, onZoomChanged: (Boolean) -> Unit) {
             detectTapGestures(onDoubleTap = { if (scale > 1.01f) { scale = 1f; offset = androidx.compose.ui.geometry.Offset.Zero } else scale = 2.5f })
         }
         .pointerInput(Unit) {
-            detectTransformGestures { _, pan, zoom, _ ->
-                scale = (scale * zoom).coerceIn(1f, 6f)
-                offset = if (scale <= 1.01f) androidx.compose.ui.geometry.Offset.Zero else offset + pan
+            // Reserve one-finger horizontal drags for HorizontalPager.
+            // Only take over the gesture stream after a second pointer is down.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                var event = awaitPointerEvent()
+                while (event.changes.count { it.pressed } < 2) {
+                    if (event.changes.none { it.pressed }) return@awaitEachGesture
+                    event = awaitPointerEvent()
+                }
+                var previousDistance = 0f
+                var previousCentroid = androidx.compose.ui.geometry.Offset.Zero
+                while (event.changes.count { it.pressed } >= 2) {
+                    val points = event.changes.filter { it.pressed }.take(2)
+                    val a = points[0].position
+                    val b = points[1].position
+                    val dx = a.x - b.x
+                    val dy = a.y - b.y
+                    val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val centroid = (a + b) / 2f
+                    if (previousDistance > 0f && distance > 0f) {
+                        scale = (scale * (distance / previousDistance)).coerceIn(1f, 6f)
+                        offset = if (scale <= 1.01f) androidx.compose.ui.geometry.Offset.Zero
+                            else offset + (centroid - previousCentroid)
+                    }
+                    previousDistance = distance
+                    previousCentroid = centroid
+                    event.changes.forEach { it.consume() }
+                    event = awaitPointerEvent()
+                }
             }
         }) {
         val maxX = constraints.maxWidth * (scale - 1) / 2f

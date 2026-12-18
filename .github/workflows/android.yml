@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - audit-fixes
+      - feature/media-players
+      - feature/media-ui-accessibility
   pull_request:
     branches:
       - audit-fixes
+      - feature/media-players
+      - feature/media-ui-accessibility
   workflow_dispatch:
 
 permissions:

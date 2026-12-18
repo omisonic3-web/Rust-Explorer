@@ -1,5 +1,10 @@
 package com.example.filexplorer.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.media.MediaMetadataRetriever
+import android.os.ParcelFileDescriptor
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -11,9 +16,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -22,6 +30,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
@@ -51,52 +61,123 @@ fun iconFor(c: FileCategory): ImageVector = when (c) {
 @Composable
 fun FileThumb(item: FileItem, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
-    Box(modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-        if (!item.isDirectory && !com.example.filexplorer.data.remote.RemotePaths.isRemote(item.path) && (item.category == FileCategory.IMAGES || item.category == FileCategory.VIDEOS)) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(File(item.path)).size(256)
-                    .memoryCacheKey(item.path + item.modifiedMs).diskCacheKey(item.path + item.modifiedMs)
-                    .apply { if (item.category == FileCategory.VIDEOS) videoFrameMillis(1000) }.build(),
-                contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+    val remote = com.example.filexplorer.data.remote.RemotePaths.isRemote(item.path)
+    val previewable = !item.isDirectory && !remote && (
+        item.category == FileCategory.IMAGES ||
+            item.category == FileCategory.VIDEOS ||
+            item.category == FileCategory.AUDIO ||
+            item.name.endsWith(".pdf", ignoreCase = true)
+        )
+    val thumbnail by produceState<Bitmap?>(initialValue = null, item.path, item.modifiedMs, previewable) {
+        value = if (previewable) withContext(Dispatchers.IO) { loadFileThumbnail(item) } else null
+    }
+    val previewBitmap = thumbnail
+    Box(
+        modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (previewBitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = previewBitmap.asImageBitmap(),
+                contentDescription = "Preview: ${item.name}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Icon(iconFor(item), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(size * 0.5f))
+            Icon(
+                iconFor(item),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(size * 0.5f),
+            )
         }
     }
 }
+
+private fun loadFileThumbnail(item: FileItem): Bitmap? = runCatching {
+    val file = File(item.path)
+    when {
+        item.category == FileCategory.IMAGES -> {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            val sample = generateSequence(1) { it * 2 }
+                .takeWhile { bounds.outWidth / it > 320 || bounds.outHeight / it > 320 }
+                .lastOrNull() ?: 1
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
+        item.category == FileCategory.VIDEOS -> MediaMetadataRetriever().use { retriever ->
+            retriever.setDataSource(file.absolutePath)
+            retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        }
+        item.category == FileCategory.AUDIO -> MediaMetadataRetriever().use { retriever ->
+            retriever.setDataSource(file.absolutePath)
+            retriever.embeddedPicture?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+        }
+        item.name.endsWith(".pdf", ignoreCase = true) -> {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                PdfRenderer(descriptor).use { renderer ->
+                    if (renderer.pageCount == 0) null else renderer.openPage(0).use { page ->
+                        val scale = 320f / page.width.coerceAtLeast(1)
+                        Bitmap.createBitmap(
+                            320,
+                            (page.height * scale).toInt().coerceAtLeast(1),
+                            Bitmap.Config.ARGB_8888,
+                        ).also { bitmap ->
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                }
+            }
+        }
+        else -> null
+    }
+}.getOrNull()
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FileRow(item: FileItem, selected: Boolean, selecting: Boolean, starred: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val compact = LocalDensityMode.current == DensityMode.COMPACT
     val haptic = LocalHapticFeedback.current
+    val cs = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.72f) else cs.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+            if (selected) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.48f),
         ),
+        shadowElevation = if (selected) 2.dp else 0.5.dp,
     ) {
         Row(
             Modifier.fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
-                .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 11.dp)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+                )
+                .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 12.dp)
                 .animateContentSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (selecting) { Checkbox(selected, onCheckedChange = null); Spacer(Modifier.width(10.dp)) }
-            FileThumb(item, if (compact) 38.dp else 46.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                val meta = if (item.isDirectory) item.childCount?.let { "${it} items" } ?: "Folder" else formatBytes(item.sizeBytes)
-                Text("$meta  //  ${formatDate(item.modifiedMs)}", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (selecting) {
+                Checkbox(checked = selected, onCheckedChange = null)
+                Spacer(Modifier.width(8.dp))
             }
-            if (starred) Icon(Icons.Default.Star, "Starred", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            else if (item.isDirectory) Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            FileThumb(item, if (compact) 42.dp else 50.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+                val meta = if (item.isDirectory) item.childCount?.let { "${it} items" } ?: "Folder" else formatBytes(item.sizeBytes)
+                Text(meta + "  ·  " + formatDate(item.modifiedMs), style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (starred) {
+                Icon(Icons.Default.Star, contentDescription = "Starred", tint = cs.primary, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            if (item.isDirectory) Icon(Icons.Default.ChevronRight, contentDescription = "Open folder",
+                tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -105,28 +186,47 @@ fun FileRow(item: FileItem, selected: Boolean, selecting: Boolean, starred: Bool
 @Composable
 fun FileGridCell(item: FileItem, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
+    val cs = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.72f) else cs.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            if (selected) cs.primary.copy(alpha = 0.52f) else cs.outlineVariant.copy(alpha = 0.5f),
         ),
+        shadowElevation = if (selected) 2.dp else 0.5.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+                )
                 .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box {
+            Box(Modifier.fillMaxWidth()) {
                 FileThumb(item, 88.dp, Modifier.fillMaxWidth().aspectRatio(1f))
-                if (selected) Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.surface, CircleShape))
+                if (selected) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
+                        shape = CircleShape, color = cs.primary,
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = "Selected", tint = cs.onPrimary,
+                            modifier = Modifier.padding(4.dp).size(16.dp))
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(9.dp))
+            Text(item.name, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = cs.onSurface)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                if (item.isDirectory) item.childCount?.let { "${it} items" } ?: "Folder" else formatBytes(item.sizeBytes),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
+            )
         }
     }
 }
